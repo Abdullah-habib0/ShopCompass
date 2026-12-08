@@ -21,6 +21,7 @@ export default function DesignSystemPage() {
   return <div className="wrap system-page">
     <nav className="breadcrumb" aria-label="Breadcrumb"><Link href="/">Home</Link><ChevronRight size={15} /><span aria-current="page">Design System</span></nav>
     <h1>Design System</h1>
+    <Link href="/assistant" className="text-link">Preview shopping assistant states</Link>
     <section className="system-section"><h2>Colors</h2><div className="swatches">{colors.map(([name, color]) => <div className="swatch" key={name}><span className="swatch-color" style={{ backgroundColor: color }} /><strong>{name}</strong><code>{color}</code></div>)}</div></section>
     <section className="system-section"><h2>Typography</h2><div className="type-samples">
       <div><strong className="sample-title">Shop overseas. Ship in one parcel.</strong><p>Bricolage Grotesque · headings</p></div>
