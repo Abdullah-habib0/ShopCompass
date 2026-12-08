@@ -5,15 +5,13 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { ArrowRight, ChevronDown, Compass, Globe2, Heart, MessageCircle, Package, Search, ShieldCheck, ShoppingBag, UserRound, X } from 'lucide-react';
 import { categories, sources, trending } from '../lib/catalog';
+import { roles, useDemoSession } from './demo-session';
 
-const roles = ['Guest', 'Test Customer A', 'Test Customer B'] as const;
-type Role = typeof roles[number];
-type Panel = 'favorites' | 'orders' | 'cart' | 'account' | 'chat';
+type Panel = 'favorites' | 'orders' | 'cart' | 'chat';
 const links = [
   { name: 'Favorites', panel: 'favorites', Icon: Heart },
   { name: 'Orders', panel: 'orders', Icon: Package },
   { name: 'Cart', panel: 'cart', Icon: ShoppingBag },
-  { name: 'Account', panel: 'account', Icon: UserRound },
 ] as const;
 
 export function Brand() {
@@ -36,21 +34,14 @@ function SearchFromUrl() {
 }
 
 export function StoreShell({ children }: { children: React.ReactNode }) {
-  const [role, setRole] = useState<Role>('Guest');
+  const { role, selectRole } = useDemoSession();
   const [country, setCountry] = useState('United States');
-  const [panel, setPanel] = useState<Panel>('account');
+  const [panel, setPanel] = useState<Panel>('cart');
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    const savedRole = window.localStorage.getItem('shopcompass-preview-role');
-    if (roles.some((value) => value === savedRole)) setRole(savedRole as Role);
     setCountry(window.localStorage.getItem('shopcompass-preview-country') || 'United States');
   }, []);
-
-  function selectRole(value: Role) {
-    setRole(value);
-    window.localStorage.setItem('shopcompass-preview-role', value);
-  }
 
   function openPanel(value: Panel) {
     setPanel(value);
@@ -89,7 +80,7 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
       <div className="wrap main-bar">
         <Brand />
         <Suspense fallback={<SearchBar />}><SearchFromUrl /></Suspense>
-        <div className="header-actions">{links.map(({ name, panel: item, Icon }) => <button key={item} onClick={() => openPanel(item)} aria-label={name}><Icon size={20} /><span>{name}</span></button>)}</div>
+        <div className="header-actions">{links.map(({ name, panel: item, Icon }) => <button key={item} onClick={() => openPanel(item)} aria-label={name}><Icon size={20} /><span>{name}</span></button>)}<Link href="/sign-in" aria-label="Account"><UserRound size={20} /><span>Account</span></Link></div>
       </div>
       <nav className="nav" aria-label="Product categories"><div className="wrap nav-inner">
         {categories.map((name) => <Link key={name} href={name === 'Services' ? '/services' : name === 'Shipping' ? '/#shipping' : `/search?category=${name}`}>{name}</Link>)}
@@ -106,7 +97,6 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
     <button className="chat-button" type="button" onClick={() => openPanel('chat')} aria-label="Open shopping assistant"><MessageCircle size={21} /><span>Ask ShopCompass</span></button>
     <dialog ref={dialogRef} className={panel === 'chat' ? 'store-dialog chat-dialog' : 'store-dialog'} aria-labelledby="panel-title">
       <div className="dialog-heading"><h2 id="panel-title">{panel === 'chat' ? 'Ask ShopCompass' : links.find((link) => link.panel === panel)?.name}</h2><button type="button" className="icon-button" onClick={closePanel} aria-label="Close"><X size={21} /></button></div>
-      {panel === 'account' && <><p>Viewing the storefront as <strong>{role}</strong>.</p><div className="account-roles">{roles.map((value) => <button key={value} className="button secondary" aria-pressed={value === role} onClick={() => selectRole(value)}>{value}</button>)}</div></>}
       {panel === 'favorites' && (role === 'Guest' ? <p>Choose a test customer in the demo bar to view their sample favorites.</p> : <ul className="saved-list">{(role === 'Test Customer A' ? trending.slice(0, 2) : trending.slice(3, 5)).map((item) => <li key={item.id}><Link href={`/products/${item.id}`} onClick={closePanel}>{item.name}</Link></li>)}</ul>)}
       {panel === 'orders' && <p>Order, warehouse and parcel pages will be available in the next storefront phase.</p>}
       {panel === 'cart' && <p>Checkout is unavailable in this demo storefront.</p>}
