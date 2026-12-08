@@ -3,6 +3,10 @@
 import { useRef, useState } from 'react';
 import { Heart, SlidersHorizontal, X } from 'lucide-react';
 
+export function AskAssistantButton() {
+  return <button className="button assistant-cta" type="button" onClick={() => window.dispatchEvent(new Event('shopcompass:chat'))}>Ask ShopCompass</button>;
+}
+
 export function FavoriteButton() {
   return <button className="favorite-button" aria-label="View demo favorites" type="button" onClick={() => window.dispatchEvent(new Event('shopcompass:favorites'))}><Heart size={18} /></button>;
 }
