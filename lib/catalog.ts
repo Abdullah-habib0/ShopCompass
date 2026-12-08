@@ -1,3 +1,5 @@
+import { assortment } from './catalog-assortment';
+
 export const sources = ['Lotus Market', 'Kite Direct', 'Harbor Bazaar'] as const;
 export const departments = ['Fashion', 'Sneakers', 'Electronics', 'Home', 'Beauty', 'Collectibles'] as const;
 export const categories = [...departments, 'Services', 'Shipping'];
@@ -46,7 +48,20 @@ const keyboards: Product[] = keyboardModels.flatMap((model, modelIndex) => keybo
   image,
 }))).slice(0, 47);
 
-export const catalog: Product[] = [...trending, ...keyboards, {
+const assortmentRows = Math.max(...assortment.map((group) => group.listings.length));
+const categoryAdditions = Array.from({ length: assortmentRows }, (_, row) => row).flatMap((row) =>
+  assortment.flatMap(({ category, firstImage, listings }, groupIndex): Product[] => {
+    const listing = listings[row];
+    if (!listing) return [];
+    const [id, name, price, rating, sold, stock = 'In stock', original] = listing;
+    return [{
+      id, name, category, price, rating, sold, stock, original, image: firstImage + row,
+      source: sources[(row + groupIndex) % sources.length],
+    }];
+  }),
+);
+
+export const catalog: Product[] = [...trending, ...categoryAdditions, ...keyboards, {
   id: 'willow-numpad', name: 'Willow Wireless Mechanical Numpad', category: 'Electronics', source: 'Lotus Market',
   price: 29, rating: 4.7, sold: 342, stock: 'Low stock', image: 2, marketplace: true,
 }];
