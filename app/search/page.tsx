@@ -23,7 +23,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const rawMax = Number(param('max') || 150);
   const max = Number.isFinite(rawMax) ? Math.max(10, Math.min(150, Math.round(rawMax))) : 150;
   const linkSearch = /^[a-z][a-z\d+.-]*:\/\//i.test(query);
-  let productId: string | undefined;
+  const shareCode = /^sc-p-([a-z\d-]+)$/i.exec(query);
+  let productId = shareCode?.[1].toLowerCase();
   if (linkSearch) {
     try {
       const url = new URL(query);
@@ -35,7 +36,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   const matches = catalog.filter((item) =>
     (marketplace || !item.marketplace) &&
-    (linkSearch ? item.id === productId : `${item.name} ${item.category} ${item.source}`.toLowerCase().includes(query.toLowerCase())) &&
+    (linkSearch || shareCode ? item.id === productId : `${item.name} ${item.category} ${item.source}`.toLowerCase().includes(query.toLowerCase())) &&
     (!source || item.source === source) &&
     (!category || item.category === category) &&
     (!inStock || item.stock !== 'Out of stock') &&
@@ -75,7 +76,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   return <div className="wrap results-page">
     <nav className="breadcrumb" aria-label="Breadcrumb"><Link href="/">Home</Link><ChevronRight size={15} /><span aria-current="page">Search results</span></nav>
-    <div className="section-heading results-heading"><h1>{query ? `${matches.length} results for “${query}”` : category || 'Browse products'}</h1></div>
+    <div className="section-heading results-heading"><h1>{query ? `${matches.length} ${matches.length === 1 ? 'result' : 'results'} for “${query}”` : category || 'Browse products'}</h1></div>
     <div className="results-layout">
       <aside className="desktop-filters"><h2><SlidersHorizontal size={19} /> Filters</h2>{filters}</aside>
       <div className="results-content">
