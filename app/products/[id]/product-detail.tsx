@@ -68,7 +68,7 @@ export function ProductDetail({ item }: { item: Product }) {
         </div>
         {notice && <p className="detail-notice" role="status">{notice}</p>}
         <fieldset className="product-addons"><legend><Camera size={18} /> Add-on services</legend>{services.slice(0, 3).map((service) => <label key={service.id}><input type="checkbox" name={service.id} /><span>{service.name}</span><strong>{money(service.price)}</strong></label>)}</fieldset>
-        <div className="mini-shipping"><Truck size={20} /><div><strong>International shipping</strong><p>Estimated after the warehouse measures your parcel.</p></div><Link href="/#shipping" className="text-link">Estimate info</Link></div>
+        <div className="mini-shipping"><Truck size={20} /><div><strong>International shipping</strong><p>Estimated after the warehouse measures your parcel.</p></div><Link href="/shipping-estimator" className="text-link">Estimate shipping</Link></div>
       </div>
     </div>
     <section className="product-information" aria-label="Product information">

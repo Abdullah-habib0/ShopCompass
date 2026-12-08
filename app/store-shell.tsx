@@ -73,7 +73,7 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
         <div className="header-actions"><Link href="/favorites" aria-label="Favorites"><Heart size={20} /><span>Favorites</span></Link><Link href="/orders" aria-label="Orders"><Package size={20} /><span>Orders</span></Link><button onClick={() => openPanel('cart')} aria-label="Cart"><ShoppingBag size={20} /><span>Cart</span></button><Link href="/sign-in" aria-label="Account"><UserRound size={20} /><span>Account</span></Link></div>
       </div>
       <nav className="nav" aria-label="Product categories"><div className="wrap nav-inner">
-        {categories.map((name) => <Link key={name} href={name === 'Services' ? '/services' : name === 'Shipping' ? '/#shipping' : `/search?category=${name}`}>{name}</Link>)}
+        {categories.map((name) => <Link key={name} href={name === 'Services' ? '/services' : name === 'Shipping' ? '/shipping-estimator' : `/search?category=${name}`}>{name}</Link>)}
       </div></nav>
     </header>
     <main id="main-content">{children}</main>

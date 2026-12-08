@@ -26,7 +26,7 @@ export function OrderDetailView({ reference }: { reference: string }) {
           {order.parcel && <><dt>Destination</dt><dd>{order.parcel.destination}</dd></>}
           {order.warehouse && <><dt>Warehouse</dt><dd>{order.warehouse}</dd></>}
         </dl></section>
-        <section className="content-card"><h2><Truck size={21} /> Shipping estimate</h2><p>Demo estimates are available for items ready to ship from the warehouse.</p><Link href="/help#shipping-2-1" className="button secondary">Estimate shipping</Link></section>
+        <section className="content-card"><h2><Truck size={21} /> Shipping estimate</h2><p>Demo estimates are available for items ready to ship from the warehouse.</p><Link href={`/shipping-estimator?order=${order.reference}`} className="button secondary">Estimate shipping</Link></section>
       </aside>
     </div>
   </>;
