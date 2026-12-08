@@ -8,12 +8,12 @@ export function StockChip({ stock }: { stock: Stock }) {
   return <span className={`stock-chip ${stock.toLowerCase().replaceAll(' ', '-')}`}><Icon size={14} aria-hidden="true" />{stock}</span>;
 }
 
-export function ProductCard({ item }: { item: Product }) {
+export function ProductCard({ item, favoriteAction = <FavoriteButton />, extra }: { item: Product; favoriteAction?: React.ReactNode; extra?: React.ReactNode }) {
   const href = `/products/${item.id}`;
   return <article className="product-card">
     <div className="product-image">
       <Link href={href} tabIndex={-1} aria-hidden="true"><img loading="lazy" src={photo(item.image)} alt="" width={384} height={384} /></Link>
-      <FavoriteButton />
+      {favoriteAction}
       {item.original && <span className="sale-badge">−{Math.round((1 - item.price / item.original) * 100)}%</span>}
     </div>
     <div className="product-copy">
@@ -21,6 +21,7 @@ export function ProductCard({ item }: { item: Product }) {
       <h3><Link href={href}>{item.name}</Link></h3>
       <div className="prices"><strong>{money(item.price)}</strong>{item.original && <del>{money(item.original)}</del>}<span>USD</span></div>
       <p className="product-meta"><Star size={13} aria-hidden="true" /> {item.rating.toFixed(1)} <span aria-hidden="true">·</span> {soldCount(item.sold)} sold</p>
+      {extra}
       <StockChip stock={item.stock} />
     </div>
   </article>;
