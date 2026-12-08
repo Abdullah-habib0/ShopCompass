@@ -87,14 +87,14 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
         <div className="header-actions">{links.map(({ name, panel: item, Icon }) => <button key={item} onClick={() => openPanel(item)} aria-label={name}><Icon size={20} /><span>{name}</span></button>)}</div>
       </div>
       <nav className="nav" aria-label="Product categories"><div className="wrap nav-inner">
-        {categories.map((name) => <Link key={name} href={name === 'Services' ? '/#services' : name === 'Shipping' ? '/#shipping' : `/search?category=${name}`}>{name}</Link>)}
+        {categories.map((name) => <Link key={name} href={name === 'Services' ? '/services' : name === 'Shipping' ? '/#shipping' : `/search?category=${name}`}>{name}</Link>)}
       </div></nav>
     </header>
     <main id="main-content">{children}</main>
     <footer id="help" className="footer">
       <div className="wrap footer-top">
         <div><Brand /><p>Shop across borders. Ship together.</p></div>
-        <nav aria-label="Footer"><Link href="/#how-it-works">Help</Link><Link href="/#shipping">Shipping</Link><Link href="/#policies">Policies</Link><Link href="/#services">Services</Link><Link href="/#about">Company</Link></nav>
+        <nav aria-label="Footer"><Link href="/#how-it-works">Help</Link><Link href="/#shipping">Shipping</Link><Link href="/#policies">Policies</Link><Link href="/services">Services</Link><Link href="/#about">Company</Link></nav>
       </div>
       <div className="wrap footer-bottom" id="about"><span id="policies">All products and data are synthetic.</span><Link href="/design-system">Design System</Link></div>
     </footer>
