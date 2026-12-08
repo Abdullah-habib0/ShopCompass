@@ -3,11 +3,10 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
-import { ArrowRight, ChevronDown, Compass, Globe2, Heart, MessageCircle, Package, Search, ShieldCheck, ShoppingBag, UserRound, X } from 'lucide-react';
+import { ChevronDown, Compass, Globe2, Heart, Package, Search, ShieldCheck, ShoppingBag, UserRound, X } from 'lucide-react';
 import { categories, sources } from '../lib/catalog';
 import { roles, useDemoSession } from './demo-session';
-
-type Panel = 'cart' | 'chat';
+import { AssistantDock } from './assistant/assistant-panel';
 
 export function Brand() {
   return <Link href="/" className="brand" aria-label="ShopCompass home">Sh<Compass aria-hidden="true" strokeWidth={2.6} />pCompass</Link>;
@@ -31,25 +30,13 @@ function SearchFromUrl() {
 export function StoreShell({ children }: { children: React.ReactNode }) {
   const { role, selectRole } = useDemoSession();
   const [country, setCountry] = useState('United States');
-  const [panel, setPanel] = useState<Panel>('cart');
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     setCountry(window.localStorage.getItem('shopcompass-preview-country') || 'United States');
   }, []);
 
-  function openPanel(value: Panel) {
-    setPanel(value);
-    dialogRef.current?.showModal();
-  }
-
   function closePanel() { dialogRef.current?.close(); }
-
-  useEffect(() => {
-    function showChat() { openPanel('chat'); }
-    window.addEventListener('shopcompass:chat', showChat);
-    return () => window.removeEventListener('shopcompass:chat', showChat);
-  }, []);
 
   return <>
     <a className="skip" href="#main-content">Skip to content</a>
@@ -70,7 +57,7 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
       <div className="wrap main-bar">
         <Brand />
         <Suspense fallback={<SearchBar />}><SearchFromUrl /></Suspense>
-        <div className="header-actions"><Link href="/favorites" aria-label="Favorites"><Heart size={20} /><span>Favorites</span></Link><Link href="/orders" aria-label="Orders"><Package size={20} /><span>Orders</span></Link><button onClick={() => openPanel('cart')} aria-label="Cart"><ShoppingBag size={20} /><span>Cart</span></button><Link href="/sign-in" aria-label="Account"><UserRound size={20} /><span>Account</span></Link></div>
+        <div className="header-actions"><Link href="/favorites" aria-label="Favorites"><Heart size={20} /><span>Favorites</span></Link><Link href="/orders" aria-label="Orders"><Package size={20} /><span>Orders</span></Link><button onClick={() => dialogRef.current?.showModal()} aria-label="Cart"><ShoppingBag size={20} /><span>Cart</span></button><Link href="/sign-in" aria-label="Account"><UserRound size={20} /><span>Account</span></Link></div>
       </div>
       <nav className="nav" aria-label="Product categories"><div className="wrap nav-inner">
         {categories.map((name) => <Link key={name} href={name === 'Services' ? '/services' : name === 'Shipping' ? '/shipping-estimator' : `/search?category=${name}`}>{name}</Link>)}
@@ -84,11 +71,10 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
       </div>
       <div className="wrap footer-bottom" id="about"><span id="policies">All products and data are synthetic.</span><Link href="/design-system">Design System</Link></div>
     </footer>
-    <button className="chat-button" type="button" onClick={() => openPanel('chat')} aria-label="Open shopping assistant"><MessageCircle size={21} /><span>Ask ShopCompass</span></button>
-    <dialog ref={dialogRef} className={panel === 'chat' ? 'store-dialog chat-dialog' : 'store-dialog'} aria-labelledby="panel-title">
-      <div className="dialog-heading"><h2 id="panel-title">{panel === 'chat' ? 'Ask ShopCompass' : 'Cart'}</h2><button type="button" className="icon-button" onClick={closePanel} aria-label="Close"><X size={21} /></button></div>
-      {panel === 'cart' && <p>Checkout is unavailable in this demo storefront.</p>}
-      {panel === 'chat' && <><p>The shopping assistant will be connected in a later phase. For now, explore these storefront tools.</p><div className="chat-links"><Link href="/search" onClick={closePanel}>Browse products <ArrowRight size={16} /></Link><Link href="/#shipping" onClick={closePanel}>Shipping information <ArrowRight size={16} /></Link></div></>}
+    <AssistantDock />
+    <dialog ref={dialogRef} className="store-dialog" aria-labelledby="cart-title">
+      <div className="dialog-heading"><h2 id="cart-title">Cart</h2><button type="button" className="icon-button" onClick={closePanel} aria-label="Close cart"><X size={21} /></button></div>
+      <p>Checkout is unavailable in this demo storefront.</p>
     </dialog>
   </>;
 }
