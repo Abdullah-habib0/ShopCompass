@@ -79,8 +79,8 @@ main { min-height: 55vh; }
 .search-bar > button { min-width: 50px; color: var(--ivory); background: var(--teal); border-radius: 0 5px 5px 0; }
 .search-bar > button:hover { background: #08403f; }
 .header-actions { display: flex; gap: 10px; }
-.header-actions button { display: grid; justify-items: center; align-content: center; gap: 3px; padding: 3px 5px; min-width: 44px; min-height: 44px; border-radius: var(--radius); font-size: .7125rem; }
-.header-actions button:hover { background: var(--paper); }
+.header-actions :is(button, a) { display: grid; justify-items: center; align-content: center; gap: 3px; padding: 3px 5px; min-width: 44px; min-height: 44px; border-radius: var(--radius); font-size: .7125rem; color: var(--ink); }
+.header-actions :is(button, a):hover { background: var(--paper); text-decoration: none; }
 .nav { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 .nav-inner { display: flex; align-items: center; column-gap: clamp(20px, 3vw, 45px); overflow-x: auto; scrollbar-width: none; }
 .nav-inner a { display: grid; align-items: center; min-height: 46px; white-space: nowrap; color: var(--ink); font-size: .875rem; font-weight: 650; }
@@ -247,7 +247,7 @@ dialog::backdrop { background: #17212b65; }
   .roles button { padding-inline: 9px; }
   .utility-inner { justify-content: space-between; gap: 6px; }
   .main-bar { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; min-height: 0; padding-block: 8px; }
-  .header-actions button { padding: 0; }
+  .header-actions :is(button, a) { padding: 0; }
   .header-actions span { display: none; }
   .search-bar { grid-column: 1 / -1; grid-row: 2; }
   .search-source select { max-width: 113px; padding-right: 23px; padding-left: 6px; font-size: .75rem; }
@@ -365,9 +365,25 @@ dialog::backdrop { background: #17212b65; }
 .help-assistant p { font-size: .875rem; }
 .help-assistant .assistant-cta { margin-left: auto; }
 .assistant-cta { background: var(--ivory); color: var(--warehouse); }
+.sign-in-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 940px; }
+.sign-in-card, .sign-in-aside { padding: clamp(16px, 3vw, 32px); }
+.sign-in-card > p { margin-top: 8px; color: var(--muted); }
+.account-form { display: grid; gap: 12px; margin-top: 18px; }
+.field { display: grid; gap: 5px; font-size: .875rem; font-weight: 650; }
+.field input, .field select { font-weight: 400; }
+.sign-in-aside { background: #ebe1cd; border: 1px solid var(--border); border-radius: var(--radius); }
+.sign-in-aside h2 { margin: 16px 0; }
+.sign-in-aside ul { list-style: none; padding: 0; }
+.sign-in-aside li { display: flex; align-items: center; gap: 10px; padding: 9px 0; }
+.field-error, .sign-in-card .notice-banner { color: #8e2d2b; }
+.notice-banner { background: #fae8e3; padding: 10px; border-radius: var(--radius); margin-bottom: 12px; }
+.demo-credentials { font-size: .8125rem; overflow-wrap: anywhere; }
+.quick-accounts { display: grid; gap: 8px; margin-top: 16px; }
+.quick-accounts div, .signed-in-note { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .spec-list { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 18px; margin: 0; }
 .spec-list dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 760px) {
+  .sign-in-layout { grid-template-columns: 1fr; }
   .help-layout { grid-template-columns: 1fr; }
   .help-contents { display: flex; align-items: center; flex-wrap: wrap; gap: 0 14px; }
   .help-contents h2 { flex-basis: 100%; }
