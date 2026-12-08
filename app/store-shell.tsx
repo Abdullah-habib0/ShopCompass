@@ -61,8 +61,13 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     function showFavorites() { openPanel('favorites'); }
+    function showChat() { openPanel('chat'); }
     window.addEventListener('shopcompass:favorites', showFavorites);
-    return () => window.removeEventListener('shopcompass:favorites', showFavorites);
+    window.addEventListener('shopcompass:chat', showChat);
+    return () => {
+      window.removeEventListener('shopcompass:favorites', showFavorites);
+      window.removeEventListener('shopcompass:chat', showChat);
+    };
   }, []);
 
   return <>
@@ -79,7 +84,7 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
           setCountry(event.target.value);
           window.localStorage.setItem('shopcompass-preview-country', event.target.value);
         }}>{['United States', 'Canada', 'United Kingdom', 'Pakistan', 'Australia'].map((value) => <option key={value}>{value}</option>)}</select></label>
-        <span>USD</span><span>English</span><Link href="/#help">Help</Link>
+        <span>USD</span><span>English</span><Link href="/help">Help</Link>
       </div></div>
       <div className="wrap main-bar">
         <Brand />
@@ -94,7 +99,7 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
     <footer id="help" className="footer">
       <div className="wrap footer-top">
         <div><Brand /><p>Shop across borders. Ship together.</p></div>
-        <nav aria-label="Footer"><Link href="/#how-it-works">Help</Link><Link href="/#shipping">Shipping</Link><Link href="/#policies">Policies</Link><Link href="/services">Services</Link><Link href="/#about">Company</Link></nav>
+        <nav aria-label="Footer"><Link href="/help">Help</Link><Link href="/help#shipping-2-1">Shipping</Link><Link href="/help">Policies</Link><Link href="/services">Services</Link><Link href="/#about">Company</Link></nav>
       </div>
       <div className="wrap footer-bottom" id="about"><span id="policies">All products and data are synthetic.</span><Link href="/design-system">Design System</Link></div>
     </footer>

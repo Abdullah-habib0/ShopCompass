@@ -82,7 +82,7 @@ export function ProductDetail({ item }: { item: Product }) {
       {tabs.map((name) => <div key={name} className="product-tab-body" id={`product-panel-${name}`} role="tabpanel" tabIndex={0} aria-labelledby={`product-tab-${name}`} hidden={tab !== name}>
         {name === 'Description' && <p>{item.name} is a {item.category.toLowerCase()} listing sourced from {item.source}. Check the selected variant and availability before comparing warehouse and shipping options.</p>}
         {name === 'Specs' && <dl className="spec-list"><dt>Product ID</dt><dd><code>{shareCode}</code></dd><dt>Source</dt><dd>{item.source}</dd><dt>Category</dt><dd>{item.category}</dd><dt>Selected variant</dt><dd>{color} · {size}</dd></dl>}
-        {name === 'Policies' && <p>International shipping is estimated separately. Inspection is a visual check, and return eligibility depends on the marketplace and the shipment stage. <Link href="/#help">Read ShopCompass policies</Link>.</p>}
+        {name === 'Policies' && <p>International shipping is estimated separately. Inspection is a visual check, and return eligibility depends on the marketplace and the shipment stage. <Link href="/help">Read ShopCompass policies</Link>.</p>}
       </div>)}
     </section>
   </>;

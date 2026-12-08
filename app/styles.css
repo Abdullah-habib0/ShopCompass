@@ -348,9 +348,29 @@ dialog::backdrop { background: #17212b65; }
 .service-faq details { border-top: 1px solid var(--border); }
 .service-faq summary { min-height: 44px; padding: 10px 0; font-weight: 650; }
 .service-faq p { padding: 0 0 12px; max-width: 68ch; }
+.help-search { display: flex; gap: 8px; width: min(100%, 650px); margin-bottom: 16px; }
+.help-search input, .field input, .field select { min-width: 0; width: 100%; background: var(--surface); border: 1px solid #aeb6ab; border-radius: var(--radius); padding: 10px; min-height: 44px; }
+.help-layout { display: grid; grid-template-columns: 205px minmax(0, 1fr); align-items: start; gap: 16px; }
+.help-layout > div:only-child { grid-column: 1 / -1; }
+.help-contents h2 { font-size: 1.15rem; }
+.help-contents a { display: flex; align-items: center; min-height: 44px; }
+.policy-articles article + article { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 16px; }
+.policy-articles h2 { font-size: 1.3rem; margin: 4px 0 7px; }
+.policy-articles p, .help-result { color: var(--muted); }
+.policy-articles article:target { outline: 2px solid var(--teal); outline-offset: 6px; border-radius: var(--radius); }
+.policy-section { font-size: .875rem; }
+.policy-section code { margin-right: 5px; }
+.help-assistant { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
+.help-assistant h2 { font-size: 1.25rem; }
+.help-assistant p { font-size: .875rem; }
+.help-assistant .assistant-cta { margin-left: auto; }
+.assistant-cta { background: var(--ivory); color: var(--warehouse); }
 .spec-list { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 18px; margin: 0; }
 .spec-list dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 760px) {
+  .help-layout { grid-template-columns: 1fr; }
+  .help-contents { display: flex; align-items: center; flex-wrap: wrap; gap: 0 14px; }
+  .help-contents h2 { flex-basis: 100%; }
   .service-cards { grid-template-columns: 1fr; }
   body:has(.detail-page) .chat-button { bottom: 72px; }
   body:has(.detail-page) footer { padding-bottom: 62px; }
