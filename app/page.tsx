@@ -46,7 +46,7 @@ export default function HomePage() {
     <section id="shipping" className="home-section shipping-teaser" aria-labelledby="shipping-heading">
       <span className="step-icon"><Truck size={24} /></span>
       <div><h2 id="shipping-heading">Estimate your shipping</h2><p>International shipping depends on the destination and the weight and dimensions of your parcel. Product prices are shown separately in USD.</p></div>
-      <details><summary className="button secondary">What affects the estimate?</summary><p>We use the destination and the warehouse package measurements. Consolidating items can change the size, weight, and available shipping methods.</p></details>
+      <Link href="/shipping-estimator" className="button secondary">Get a shipping estimate</Link>
     </section>
   </div>;
 }
