@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { Heart, SlidersHorizontal, X } from 'lucide-react';
 
@@ -8,7 +9,7 @@ export function AskAssistantButton() {
 }
 
 export function FavoriteButton() {
-  return <button className="favorite-button" aria-label="View demo favorites" type="button" onClick={() => window.dispatchEvent(new Event('shopcompass:favorites'))}><Heart size={18} /></button>;
+  return <Link className="favorite-button" aria-label="View demo favorites" href="/favorites"><Heart size={18} /></Link>;
 }
 
 export function FilterSheet({ children }: { children: React.ReactNode }) {
