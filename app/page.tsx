@@ -27,7 +27,7 @@ export default function HomePage() {
     </section>
     <section className="home-section" aria-labelledby="category-heading">
       <div className="section-heading"><h2 id="category-heading">Shop by category</h2><Link className="text-link" href="/search">All products <ArrowRight size={16} /></Link></div>
-      <div className="category-grid">{categories.map((name, index) => <Link className="category-card" key={name} href={index === 6 ? '#services' : index === 7 ? '#shipping' : `/search?category=${name}`}>
+      <div className="category-grid">{categories.map((name, index) => <Link className="category-card" key={name} href={index === 6 ? '/services' : index === 7 ? '#shipping' : `/search?category=${name}`}>
         <img src={photo(index)} alt="" width={384} height={384} /><span>{name}</span>
       </Link>)}</div>
     </section>
@@ -40,7 +40,7 @@ export default function HomePage() {
       <div className="product-grid">{trending.map((item) => <ProductCard key={item.id} item={item} />)}</div>
     </section>
     <section id="services" className="home-section service-strip" aria-labelledby="service-heading">
-      <div className="section-heading"><h2 id="service-heading">Warehouse services</h2></div>
+      <div className="section-heading"><h2 id="service-heading">Warehouse services</h2><Link className="text-link" href="/services">Explore services <ArrowRight size={16} /></Link></div>
       <div className="service-grid">{services.map(({ title, description, Icon }) => <div className="service" key={title}><Icon size={23} /><div><h3>{title}</h3><p>{description}</p></div></div>)}</div>
     </section>
     <section id="shipping" className="home-section shipping-teaser" aria-labelledby="shipping-heading">
