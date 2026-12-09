@@ -380,6 +380,8 @@ dialog::backdrop { background: #17212b65; }
 .favorite-notice { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 12px; padding-inline: 10px; background: #e6ede7; border-radius: var(--radius); }
 .favorite-notice span { font-size: .875rem; }
 .saved-heart { color: #a23624; }
+.favorite-feedback { position: absolute; top: 54px; right: 8px; left: 8px; padding: 6px; background: var(--surface); border-radius: var(--radius); font-size: .75rem; }
+.detail-action-bar form .button { width: 100%; }
 .price-change { display: inline-flex; align-items: center; gap: 3px; font-size: .75rem; }
 .price-change.down { color: #145b38; }
 .price-change.up { color: #774714; }

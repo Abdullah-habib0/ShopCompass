@@ -54,12 +54,12 @@ export function assistantAnswer(prompt: string, role: DemoRole, expired: boolean
   if (asksOrder || asksFavorites || asksEstimate) {
     if (expired) return { text: 'Your session expired.', link: { href: '/sign-in?demo=1&expired=1', label: 'Sign in again' } };
     if (role === 'Guest') {
-      const destination = asksFavorites ? '/favorites' : asksEstimate ? '/shipping-estimator' : '/orders?demo=1';
+      const destination = asksFavorites ? '/favorites?demo=1' : asksEstimate ? '/shipping-estimator' : '/orders?demo=1';
       return { text: `Sign in to see your ${asksFavorites ? 'favorites' : asksEstimate ? 'shipping estimates' : 'orders'}.`, link: { href: `/sign-in?demo=1&next=${encodeURIComponent(destination)}`, label: 'Sign in' } };
     }
     if (asksFavorites) {
       const products = getFavorites(role, readRemovedFavorites(role)).slice(0, 3).map(({ item }) => item);
-      return { text: products.length ? 'Here are some of your saved products.' : 'Your demo favorites list is empty.', products, link: { href: '/favorites', label: 'View all favorites' } };
+      return { text: products.length ? 'Here are some of your saved products.' : 'Your demo favorites list is empty.', products, link: { href: '/favorites?demo=1', label: 'View all favorites' } };
     }
     if (asksEstimate) {
       const destination = (Object.keys(destinations) as (keyof typeof destinations)[]).find((name) => text.includes(name.toLowerCase()))

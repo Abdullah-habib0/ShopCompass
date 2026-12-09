@@ -1,7 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { safeOrderDestination } from '../../backend/orders';
+import { safeCustomerDestination } from '../../backend/supabase/navigation';
 import { createCustomerClient } from '../../backend/supabase/server';
 
 export async function signInCustomer(_: string, form: FormData): Promise<string> {
@@ -18,7 +18,7 @@ export async function signInCustomer(_: string, form: FormData): Promise<string>
     if (error.status && error.status >= 500) return 'Sign-in is unavailable right now. Try again in a moment.';
     return 'Sign-in failed. Check your email and password.';
   }
-  redirect(safeOrderDestination(form.get('next')));
+  redirect(safeCustomerDestination(form.get('next')));
 }
 
 export async function signOutCustomer() {

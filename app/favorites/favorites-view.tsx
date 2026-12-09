@@ -38,6 +38,6 @@ function SavedProducts({ customer }: { customer: DemoCustomer }) {
 export function FavoritesView() {
   const { role, ready, expired } = useDemoSession();
   if (!ready) return <p role="status">Loading demo favorites…</p>;
-  if (role === 'Guest') return <AccountNotice feature="favorites" destination="/favorites" expired={expired} />;
+  if (role === 'Guest') return <AccountNotice feature="favorites" destination="/favorites?demo=1" expired={expired} />;
   return <SavedProducts key={role} customer={role} />;
 }
