@@ -17,9 +17,12 @@ from app.config import Settings, load_settings
 from app.repositories.catalog import CatalogRepository
 from app.repositories.conversations import Conversations, ThreadBusy, ThreadUnavailable
 from app.repositories.database import make_pool
+from app.repositories.orders import OrdersRepository
 from app.services.catalog import CatalogService
 from app.services.chat import ChatService
+from app.services.orders import OrdersService
 from app.tools.catalog import catalog_tools
+from app.tools.orders import order_tools
 
 ERRORS = {
     RequestValidationError: (422, "Check your message and try again."),
@@ -57,7 +60,9 @@ def create_app(settings: Settings | None = None, *, model=None, http_transport=N
                 model=config.groq_model, api_key=config.groq_key, timeout=12, max_retries=0, max_tokens=700,
             )
             catalog = CatalogService(CatalogRepository(store))
-            graph = register_graph(groq, catalog_tools(catalog), AsyncPostgresSaver(pool))
+            orders = OrdersService(OrdersRepository(store))
+            tools = catalog_tools(catalog) + order_tools(orders)
+            graph = register_graph(groq, tools, AsyncPostgresSaver(pool))
             app.state.chat = ChatService(
                 graph, Conversations(locks, pool), deadline=config.turn_seconds, daily_tokens=config.daily_tokens,
             )

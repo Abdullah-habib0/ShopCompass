@@ -111,7 +111,11 @@ async def run_tool(call: dict, tools: dict, context: TurnContext) -> str:
     try:
         if name not in tools:
             return '{"error":"Tool unavailable."}'
-        result = await tools[name].ainvoke(call["args"])
+        tool = tools[name]
+        args = dict(call["args"])
+        if "customer_token" in tool.args_schema.model_fields:
+            args["customer_token"] = context.token
+        result = await tool.ainvoke(args)
         content = json.dumps(result, ensure_ascii=False)
         if len(content.encode("utf-8")) > MAX_TOOL_RESULT_BYTES:
             return '{"error":"Use a narrower request."}'
