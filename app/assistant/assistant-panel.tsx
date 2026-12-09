@@ -25,7 +25,7 @@ function Answer({ answer, onNavigate, retry }: { answer: AssistantAnswer; onNavi
     {answer.policy && <Link href={`/help#${answer.policy.id}`} className="assistant-source" onClick={onNavigate}>{answer.policy.topic} policy, section {answer.policy.number}</Link>}
     {answer.order && <section className="assistant-result"><div className="assistant-order-title"><code>{answer.order.reference}</code><OrderStatus status={answer.order.status} /></div>
       <TrackingTimeline events={getTrackingEvents(answer.order).slice(-3)} compact />
-      <Link href={`/orders/${answer.order.reference}`} onClick={onNavigate}>View tracking</Link>
+      <Link href={`/orders/${answer.order.reference}?demo=1`} onClick={onNavigate}>View tracking</Link>
     </section>}
     {answer.quote && <section className="assistant-result"><div className="assistant-order-title"><strong>{money(answer.quote.lines[0].price)} USD</strong><span className="source-badge">Demo rate</span></div><p>{answer.quote.lines[0].name} · {answer.quote.lines[0].eta}</p></section>}
     {answer.link && <Link className="assistant-source" href={answer.link.href} onClick={onNavigate}>{answer.link.label}</Link>}

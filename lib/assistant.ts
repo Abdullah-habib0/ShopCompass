@@ -52,10 +52,10 @@ export function assistantAnswer(prompt: string, role: DemoRole, expired: boolean
     return { text: 'That product link isn’t supported. Try a ShopCompass demo product link or search by product name.', link: { href: '/search', label: 'Search products' } };
   }
   if (asksOrder || asksFavorites || asksEstimate) {
-    if (expired) return { text: 'Your session expired.', link: { href: '/sign-in?expired=1', label: 'Sign in again' } };
+    if (expired) return { text: 'Your session expired.', link: { href: '/sign-in?demo=1&expired=1', label: 'Sign in again' } };
     if (role === 'Guest') {
-      const destination = asksFavorites ? '/favorites' : asksEstimate ? '/shipping-estimator' : '/orders';
-      return { text: `Sign in to see your ${asksFavorites ? 'favorites' : asksEstimate ? 'shipping estimates' : 'orders'}.`, link: { href: `/sign-in?next=${encodeURIComponent(destination)}`, label: 'Sign in' } };
+      const destination = asksFavorites ? '/favorites' : asksEstimate ? '/shipping-estimator' : '/orders?demo=1';
+      return { text: `Sign in to see your ${asksFavorites ? 'favorites' : asksEstimate ? 'shipping estimates' : 'orders'}.`, link: { href: `/sign-in?demo=1&next=${encodeURIComponent(destination)}`, label: 'Sign in' } };
     }
     if (asksFavorites) {
       const products = getFavorites(role, readRemovedFavorites(role)).slice(0, 3).map(({ item }) => item);
@@ -72,7 +72,7 @@ export function assistantAnswer(prompt: string, role: DemoRole, expired: boolean
     if (!retried && /tracking failure/.test(text)) return { text: 'I couldn’t reach tracking right now.', retry: true };
     if (!reference) return { text: 'Which order number should I look up?', followup: 'order' };
     const order = getOrder(role, reference);
-    if (!order) return { text: 'I couldn’t find that order in your demo account.', link: { href: '/orders', label: 'View my orders' } };
+    if (!order) return { text: 'I couldn’t find that order in your demo account.', link: { href: '/orders?demo=1', label: 'View my orders' } };
     return { text: 'Here’s the latest information for your order.', order };
   }
 
