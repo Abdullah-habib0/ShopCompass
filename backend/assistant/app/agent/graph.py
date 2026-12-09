@@ -12,6 +12,7 @@ from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.runtime import Runtime
 from pydantic import ValidationError
 
+from app.agent.intents import allows_write
 from app.clients.supabase import StoreUnavailable
 
 logger = logging.getLogger("shopcompass.assistant")
@@ -83,10 +84,11 @@ def register_graph(model, tools, checkpointer):
     async def tools_node(state: MessagesState, runtime: Runtime[TurnContext]) -> dict:
         replies = []
         context = runtime.context
+        latest_user = next((msg.content for msg in reversed(state["messages"]) if isinstance(msg, HumanMessage)), "")
         for call in state["messages"][-1].tool_calls:
             context.tool_calls += 1
             if context.tool_calls <= MAX_TOOL_CALLS:
-                content = await run_tool(call, tools_by_name, context)
+                content = await run_tool(call, tools_by_name, context, str(latest_user))
             else:
                 content = '{"error":"Tool limit reached."}'
             replies.append(ToolMessage(content=content, tool_call_id=call["id"]))
@@ -104,13 +106,15 @@ def register_graph(model, tools, checkpointer):
     return builder.compile(checkpointer=checkpointer)
 
 
-async def run_tool(call: dict, tools: dict, context: TurnContext) -> str:
+async def run_tool(call: dict, tools: dict, context: TurnContext, latest_user: str) -> str:
     name = call["name"]
     started = monotonic()
     outcome = "rejected"
     try:
         if name not in tools:
             return '{"error":"Tool unavailable."}'
+        if not allows_write(name, latest_user):
+            return '{"error":"This change needs a clear request from you."}'
         tool = tools[name]
         args = dict(call["args"])
         if "customer_token" in tool.args_schema.model_fields:
