@@ -49,7 +49,7 @@ export function assistantAnswer(prompt: string, role: DemoRole, expired: boolean
       const product = validHost && match && catalog.find((item) => item.id === match[1]);
       if (product) return { text: 'Here’s the product from that link.', products: [product] };
     } catch { /* The link error below also covers malformed URLs. */ }
-    return { text: 'That product link isn’t supported. Try a ShopCompass demo product link or search by product name.', link: { href: '/search', label: 'Search products' } };
+    return { text: 'That product link isn’t supported. Try a ShopCompass product link or search by product name.', link: { href: '/search', label: 'Search products' } };
   }
   if (asksOrder || asksFavorites || asksEstimate) {
     if (expired) return { text: 'Your session expired.', link: { href: '/sign-in?demo=1&expired=1', label: 'Sign in again' } };
@@ -59,20 +59,20 @@ export function assistantAnswer(prompt: string, role: DemoRole, expired: boolean
     }
     if (asksFavorites) {
       const products = getFavorites(role, readRemovedFavorites(role)).slice(0, 3).map(({ item }) => item);
-      return { text: products.length ? 'Here are some of your saved products.' : 'Your demo favorites list is empty.', products, link: { href: '/favorites?demo=1', label: 'View all favorites' } };
+      return { text: products.length ? 'Here are some of your saved products.' : 'Your favorites list is empty.', products, link: { href: '/favorites?demo=1', label: 'View all favorites' } };
     }
     if (asksEstimate) {
       const destination = (Object.keys(destinations) as (keyof typeof destinations)[]).find((name) => text.includes(name.toLowerCase()))
         ?? (/dubai|\buae\b/.test(text) ? 'Dubai, United Arab Emirates' : /\busa\b|\bus\b/.test(text) ? 'United States' : /\buk\b/.test(text) ? 'United Kingdom' : undefined);
-      if (!destination) return { text: 'Where are you shipping to? Choose one of the demo destinations.', followup: 'destination' };
+      if (!destination) return { text: 'Where are you shipping to? Choose a destination.', followup: 'destination' };
       const order = reference ? getOrder(role, reference) : getOrders(role).find(isEligible);
       if (!order || !isEligible(order)) return { text: 'I couldn’t find an eligible warehouse order for that estimate.', link: { href: '/shipping-estimator', label: 'Open shipping estimator' } };
-      return { text: `Here’s a demo estimate for ${order.reference} to ${destination}.`, quote: estimateShipping([order], destination), link: { href: `/shipping-estimator?order=${order.reference}`, label: 'Compare shipping options' } };
+      return { text: `Here’s an estimate for ${order.reference} to ${destination}.`, quote: estimateShipping([order], destination), link: { href: `/shipping-estimator?order=${order.reference}`, label: 'Compare shipping options' } };
     }
     if (!retried && /tracking failure/.test(text)) return { text: 'I couldn’t reach tracking right now.', retry: true };
     if (!reference) return { text: 'Which order number should I look up?', followup: 'order' };
     const order = getOrder(role, reference);
-    if (!order) return { text: 'I couldn’t find that order in your demo account.', link: { href: '/orders?demo=1', label: 'View my orders' } };
+    if (!order) return { text: 'I couldn’t find that order in your account.', link: { href: '/orders?demo=1', label: 'View my orders' } };
     return { text: 'Here’s the latest information for your order.', order };
   }
 
@@ -88,14 +88,14 @@ export function assistantAnswer(prompt: string, role: DemoRole, expired: boolean
     return !item.marketplace && terms.every((term) => description.includes(term)) && (!budget || item.price <= Number(budget[1]));
   }).slice(0, 3) : [];
 
-  if (products.length) return { text: 'Here are a few matches from the demo catalog.', products };
-  return { text: 'I couldn’t find a match in the demo catalog. Try a product name or a category.', link: { href: '/search', label: 'Browse products' } };
+  if (products.length) return { text: 'Here are a few matches from the catalog.', products };
+  return { text: 'I couldn’t find a match in the catalog. Try a product name or a category.', link: { href: '/search', label: 'Browse products' } };
 }
 
 export function assistantActivity(prompt: string, pending?: Followup) {
   if (pending === 'order' || /\border\b|track/i.test(prompt)) return 'Checking your orders…';
-  if (pending === 'destination' || /shipping|estimate/i.test(prompt)) return 'Checking demo shipping rates…';
+  if (pending === 'destination' || /shipping|estimate/i.test(prompt)) return 'Checking estimated shipping rates…';
   if (/favorites/i.test(prompt)) return 'Looking up your favorites…';
   if (/customs|inspection|policy|storage/i.test(prompt)) return 'Checking ShopCompass help…';
-  return 'Searching demo products…';
+  return 'Searching products…';
 }

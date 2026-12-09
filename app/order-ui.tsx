@@ -17,7 +17,7 @@ export function TrackingTimeline({ events, compact = false }: { events: Tracking
   return <ol className={`timeline tracking-timeline${compact ? ' compact-timeline' : ''}`}>{events.map((event) => {
     const [Icon] = statusStyles[event.status];
     return <li key={event.status}><span className="timeline-icon"><Icon size={18} aria-hidden="true" /></span><div>
-      <strong>{event.title}</strong><span className="demo-event">Demo event</span>
+      <strong>{event.title}</strong>
       <p><time dateTime={event.time}>{format.format(new Date(event.time))} UTC</time></p>
       {!compact && <p>{event.detail}</p>}
     </div></li>;

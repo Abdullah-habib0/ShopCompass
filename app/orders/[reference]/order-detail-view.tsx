@@ -10,7 +10,7 @@ import { CheckInForm } from '../fulfillment-forms';
 
 export function OrderDetailView({ reference }: { reference: string }) {
   const { role, ready, expired } = useDemoSession();
-  if (!ready) return <p role="status">Loading demo order…</p>;
+  if (!ready) return <p role="status">Loading order…</p>;
   if (role === 'Guest') return <AccountNotice feature="orders" destination={`/orders/${encodeURIComponent(reference)}?demo=1`} expired={expired} />;
   const order = getOrder(role, reference);
   return <OrderDetail order={order} demo />;
@@ -44,7 +44,7 @@ export function OrderDetail({ order, demo = false, logistics = false, events, fu
           {order.warehouse && <><dt>Warehouse</dt><dd>{order.warehouse}</dd></>}
         </dl></section>
         {fulfillment?.parcel && <section className="content-card"><h2><Truck size={21} /> Consolidated parcel</h2><Link href={`/orders/${fulfillment.parcel}`} className="button secondary">Track parcel</Link></section>}
-        {!fulfillment?.parcel && (demo || logistics) && <section className="content-card"><h2><Truck size={21} /> Shipping estimate</h2><p>Demo estimates are available for items ready to ship from the warehouse.</p><Link href={`/shipping-estimator?order=${order.reference}${demo ? '&demo=1' : ''}`} className="button secondary">Estimate shipping</Link></section>}
+        {!fulfillment?.parcel && (demo || logistics) && <section className="content-card"><h2><Truck size={21} /> Shipping estimate</h2><p>Get a shipping estimate for items ready to leave the warehouse.</p><Link href={`/shipping-estimator?order=${order.reference}${demo ? '&demo=1' : ''}`} className="button secondary">Estimate shipping</Link></section>}
       </aside>
     </div>
   </>;
