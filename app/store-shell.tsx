@@ -58,7 +58,7 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
         <div><Brand /><p>Shop across borders. Ship together.</p></div>
         <nav aria-label="Footer"><Link href="/help">Help</Link><Link href="/help#shipping-2-1">Shipping</Link><Link href="/help">Policies</Link><Link href="/services">Services</Link><Link href="/#about">Company</Link></nav>
       </div>
-      <div className="wrap footer-bottom" id="about"><span id="policies">All products and data are synthetic.</span><Link href="/design-system">Design System</Link></div>
+      <div className="wrap footer-bottom" id="about"><span id="policies">ShopCompass</span><Link href="/design-system">Design System</Link></div>
     </footer>
     <AssistantDock />
   </>;

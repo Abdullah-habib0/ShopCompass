@@ -42,7 +42,7 @@ export function CartView({ signedIn }: { signedIn: boolean }) {
     </li>)}</ul>
     <p><strong>Items subtotal {money(cart.lines.reduce((total, item) => total + item.price * item.quantity, 0))} USD</strong></p>
     {error && <p role="alert">{error}</p>}
-    {signedIn ? <button className="button primary" type="button" disabled={pending} onClick={submit}>{pending ? 'Placing order…' : 'Place demo order'}</button>
+    {signedIn ? <button className="button primary" type="button" disabled={pending} onClick={submit}>{pending ? 'Placing order…' : 'Place order'}</button>
       : <Link href="/sign-in?next=%2Fcart" className="button primary">Sign in to place order</Link>}
   </section>;
 }

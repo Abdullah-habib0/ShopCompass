@@ -9,7 +9,7 @@ export function AskAssistantButton() {
 }
 
 export function FavoriteButton() {
-  return <Link className="favorite-button" aria-label="View demo favorites" href="/favorites"><Heart size={18} /></Link>;
+  return <Link className="favorite-button" aria-label="View favorites" href="/favorites"><Heart size={18} /></Link>;
 }
 
 export function FilterSheet({ children }: { children: React.ReactNode }) {

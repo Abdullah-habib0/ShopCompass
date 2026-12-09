@@ -21,7 +21,7 @@ function SavedProducts({ customer }: { customer: DemoCustomer }) {
 
   return <>
     <p className="account-subtitle">{customer} · {saved.length} saved {saved.length === 1 ? 'product' : 'products'}</p>
-    {lastRemoved && <div className="favorite-notice"><span role="status">Removed {lastRemoved.name} from this demo list.</span><button type="button" className="text-link" onClick={() => {
+    {lastRemoved && <div className="favorite-notice"><span role="status">Removed {lastRemoved.name} from your favorites.</span><button type="button" className="text-link" onClick={() => {
       saveRemoved(removed.filter((id) => id !== lastRemoved.id));
       setLastRemoved(undefined);
     }}>Undo</button></div>}
@@ -37,7 +37,7 @@ function SavedProducts({ customer }: { customer: DemoCustomer }) {
 
 export function FavoritesView() {
   const { role, ready, expired } = useDemoSession();
-  if (!ready) return <p role="status">Loading demo favorites…</p>;
+  if (!ready) return <p role="status">Loading favorites…</p>;
   if (role === 'Guest') return <AccountNotice feature="favorites" destination="/favorites?demo=1" expired={expired} />;
   return <SavedProducts key={role} customer={role} />;
 }

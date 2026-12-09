@@ -60,7 +60,7 @@ export function ProductDetail({ item, favoriteAction }: { item: Product; favorit
         <div className="product-id"><code>{shareCode}</code><button type="button" className="text-link" onClick={copyShareCode}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? 'Copied' : 'Copy share code'}</button></div>
         {copyFallback && <input aria-label="Share code" readOnly value={shareCode} onFocus={(event) => event.target.select()} />}
         <p className="product-meta"><Star size={15} aria-hidden="true" /> {item.rating.toFixed(1)} · {soldCount(item.sold)} sold</p>
-        <div className="detail-price"><div className="prices"><strong>{money(item.price)}</strong>{item.original && <del>{money(item.original)}</del>}<span>USD</span></div><p>Approx. {originalCurrency[0]} {originalPrice} at demo rates</p></div>
+        <div className="detail-price"><div className="prices"><strong>{money(item.price)}</strong>{item.original && <del>{money(item.original)}</del>}<span>USD</span></div><p>Approx. {originalCurrency[0]} {originalPrice}</p></div>
         <StockChip stock={item.stock} />
         {item.option ? <div className="variant-group">
           <h2>Listing option</h2><p>{item.option.label}</p>
@@ -74,7 +74,7 @@ export function ProductDetail({ item, favoriteAction }: { item: Product; favorit
           <button className="button primary" type="button" disabled={unavailable || !cart.ready} onClick={() => setNotice(cart.add({
             id: item.id, name: item.name, price: item.price, quantity, limit, option: item.option?.label ?? `${color} · ${size}`,
           }))}><ShoppingBag size={17} /> Add to cart</button>
-          {favoriteAction ?? <button className="button secondary" type="button" onClick={() => setNotice('Favorites preview only. Your saved products were not changed.')}><Heart size={17} /> Save to favorites</button>}
+          {favoriteAction ?? <button className="button secondary" type="button" onClick={() => setNotice('Favorites are temporarily unavailable.')}><Heart size={17} /> Save to favorites</button>}
         </div>
         {notice && <p className="detail-notice" role="status">{notice} {notice === 'Added to your cart.' && <Link href="/cart">View cart</Link>}</p>}
         <fieldset className="product-addons"><legend><Camera size={18} /> Add-on services</legend>{services.slice(0, 3).map((service) => <label key={service.id}><input type="checkbox" name={service.id} /><span>{service.name}</span><strong>{money(service.price)}</strong></label>)}</fieldset>

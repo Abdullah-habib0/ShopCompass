@@ -8,9 +8,8 @@ export function CheckInForm({ reference }: { reference: string }) {
   const [error, action, pending] = useActionState(checkInOrder, '');
   return <form action={action} className="fulfillment-form">
     <input type="hidden" name="reference" value={reference} />
-    <p>Simulate the seller purchase and warehouse arrival for this demo order.</p>
     {error && <p role="alert">{error}</p>}
-    <button className="button primary" disabled={pending}>{pending ? 'Checking in…' : 'Simulate warehouse arrival'}</button>
+    <button className="button primary" disabled={pending}>{pending ? 'Checking in…' : 'Check in at warehouse'}</button>
   </form>;
 }
 
@@ -20,7 +19,7 @@ export function ConsolidationForm({ orders }: {
   const [error, action, pending] = useActionState(createParcel, '');
   return <form action={action} className="content-card fulfillment-card fulfillment-form">
     <fieldset>
-      <legend>Pack a demo parcel</legend>
+      <legend>Pack a parcel</legend>
       <p>Select ready orders from the same warehouse.</p>
       {orders.map((order) => <label key={order.reference} className="fulfillment-choice">
         <input type="checkbox" name="order" value={order.reference} disabled={pending} />
@@ -33,7 +32,7 @@ export function ConsolidationForm({ orders }: {
       {Object.keys(destinations).map((country) => <option key={country}>{country}</option>)}
     </select>
     {error && <p role="alert">{error}</p>}
-    <button className="button primary" disabled={pending}>{pending ? 'Packing parcel…' : 'Create demo parcel'}</button>
+    <button className="button primary" disabled={pending}>{pending ? 'Packing parcel…' : 'Create parcel'}</button>
   </form>;
 }
 

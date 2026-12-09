@@ -25,7 +25,7 @@ export async function placeOrder(client: SupabaseClient, requestId: unknown, lin
   const { data, error } = await insertDemoOrder(client, requestId, lines);
   if (error?.code === '55000') return { error: 'A price or stock level has changed. Remove the item and add it again from its product page.' };
   if (error || typeof data !== 'string' || !orderReferencePattern.test(data)) {
-    return { error: 'Demo orders are unavailable right now. Try again in a moment.' };
+    return { error: 'Order placement is unavailable right now. Try again in a moment.' };
   }
   return { reference: data };
 }

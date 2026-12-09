@@ -49,16 +49,16 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       <div className="results-content">
         <div className="result-toolbar">
           <FilterSheet>{filters}</FilterSheet>
-          <span className="result-count">{total} {total === 1 ? 'product' : 'products'}{marketplace ? ' across demo sources' : ''}</span>
+          <span className="result-count">{total} {total === 1 ? 'product' : 'products'}{marketplace ? ' across marketplaces' : ''}</span>
           <form action="/search" className="sort-form" aria-label="Sort products">
             {hidden({ ...base, sort: '' })}<label>Sort by <select name="sort" defaultValue={sort} aria-label="Sort by">{catalogSorts.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
             <button className="button secondary" type="submit">Sort</button>
           </form>
         </div>
         {active && <div className="active-filters">{[source, category, inStock ? 'In stock only' : '', max !== catalogPriceMax ? `Up to $${max}` : ''].filter(Boolean).map((filter) => <span key={filter}>{filter}</span>)}<Link href={clear}>Clear all</Link></div>}
-        <section className="market-banner" aria-label="Demo marketplace search"><Globe2 size={22} />
-          <div><strong>{marketplace ? 'Demo marketplaces included' : 'No catalog match?'}</strong><p>{marketplace ? 'Results can include sample marketplace listings.' : 'Look beyond the ShopCompass catalog.'}</p></div>
-          <Link className="text-link" href={href({ marketplace: marketplace ? '' : '1' })}>{marketplace ? 'Catalog only' : 'Search demo marketplaces'} <ArrowRight size={16} /></Link>
+        <section className="market-banner" aria-label="Marketplace search"><Globe2 size={22} />
+          <div><strong>{marketplace ? 'Marketplace listings included' : 'No catalog match?'}</strong><p>{marketplace ? 'Results include listings from additional sources.' : 'Look beyond the ShopCompass catalog.'}</p></div>
+          <Link className="text-link" href={href({ marketplace: marketplace ? '' : '1' })}>{marketplace ? 'Catalog only' : 'Search marketplaces'} <ArrowRight size={16} /></Link>
         </section>
         {visible.length > 0 ? <div className="product-grid">{visible.map((item) => <ProductCard key={item.id} item={item} />)}</div> :
           <section className="empty-state"><Search size={30} /><h2>{unsupportedLink ? 'Product link not supported' : 'No products found'}</h2><p>{unsupportedLink ? 'Try a ShopCompass product link or search by product name.' : 'Try a different search or clear your filters.'}</p><Link className="button secondary" href={active ? clear : '/search'}>{active ? 'Clear filters' : 'Browse all products'}</Link></section>}

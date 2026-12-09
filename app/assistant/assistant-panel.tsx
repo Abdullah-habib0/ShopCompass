@@ -27,7 +27,7 @@ function Answer({ answer, onNavigate, retry }: { answer: AssistantAnswer; onNavi
       <TrackingTimeline events={getTrackingEvents(answer.order).slice(-3)} compact />
       <Link href={`/orders/${answer.order.reference}?demo=1`} onClick={onNavigate}>View tracking</Link>
     </section>}
-    {answer.quote && <section className="assistant-result"><div className="assistant-order-title"><strong>{money(answer.quote.lines[0].price)} USD</strong><span className="source-badge">Demo rate</span></div><p>{answer.quote.lines[0].name} · {answer.quote.lines[0].eta}</p></section>}
+    {answer.quote && <section className="assistant-result"><div className="assistant-order-title"><strong>{money(answer.quote.lines[0].price)} USD</strong><span className="source-badge">Estimated rate</span></div><p>{answer.quote.lines[0].name} · {answer.quote.lines[0].eta}</p></section>}
     {answer.link && <Link className="assistant-source" href={answer.link.href} onClick={onNavigate}>{answer.link.label}</Link>}
     {answer.retry && <button type="button" className="button secondary" onClick={retry}>Try again</button>}
   </div>;
@@ -91,8 +91,7 @@ function Conversation({ role, expired, onClose, scenario }: { role: DemoRole; ex
 
   const exampleOrder = role !== 'Guest' ? getOrders(role)[0].reference : '';
   return <section className="assistant-panel" aria-label="ShopCompass Assistant">
-    <header className="assistant-top"><span className="assistant-avatar"><Compass size={22} /></span><div><h2>ShopCompass Assistant</h2><p>{role === 'Guest' ? 'Guest' : `Signed in as ${role}`}</p></div>
-      <span className="assistant-demo">Demo data</span>
+    <header className="assistant-top"><span className="assistant-avatar"><Compass size={22} /></span><div><h2>ShopCompass Assistant</h2></div>
       <button type="button" className="icon-button new-chat" onClick={reset} aria-label="New chat" title="New chat"><RotateCcw size={18} /><span>New chat</span></button>
       {onClose && <button type="button" className="icon-button" onClick={onClose} aria-label="Close assistant"><X size={21} /></button>}
     </header>
@@ -144,7 +143,7 @@ const previewScenarios = [
   ['Policy answer', 'How does shipping work?'], ['Order status', 'Where is order SC-261128-0042?'], ['Shipping estimate', 'Estimate shipping to Dubai'],
   ['Favorites', 'Show my favorites'], ['Loading state', 'Find a keyboard under $70'], ['Missing order number', 'Where is my order?'],
   ['No results found', 'Find a titanium trombone'], ['Sign-in required', 'Where is my order?'],
-  ['Expired session', 'Where is my order?'], ['Tracking service failure', 'Demo tracking failure for SC-261128-0042'],
+  ['Expired session', 'Where is my order?'], ['Tracking service failure', 'Tracking failure for SC-261128-0042'],
   ['Unsupported link', 'https://example.com/keyboard'], ['Read-only handoff', 'Buy this item'],
 ] as const;
 
@@ -155,7 +154,7 @@ export function AssistantPreview() {
   const demoRole = index === 10 ? 'Guest' : role === 'Guest' && [4, 5, 6, 8, 12].includes(index) ? 'Test Customer A' : role;
   const prompt = demoRole === 'Test Customer B' ? selected[1].replace('SC-261128-0042', getOrders(demoRole)[0].reference) : selected[1];
   return <div className="assistant-preview">
-    <label className="field">Demo scenario<select value={index} onChange={(event) => setIndex(Number(event.target.value))}>
+    <label className="field">Conversation<select value={index} onChange={(event) => setIndex(Number(event.target.value))}>
       {previewScenarios.map(([label], position) => <option key={label} value={position}>{label}</option>)}
     </select></label>
     <Conversation key={`${index}:${demoRole}:${expired}`} role={demoRole} expired={expired} scenario={prompt ? { prompt, expired: index === 11, delay: index === 7 ? 4200 : undefined } : undefined} />

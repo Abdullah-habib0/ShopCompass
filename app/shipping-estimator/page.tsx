@@ -19,7 +19,7 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
   const { order, demo } = await searchParams;
   return <div className="wrap content-page">
     <nav className="breadcrumb" aria-label="Breadcrumb"><Link href="/">Home</Link><ChevronRight size={15} /><span aria-current="page">Shipping estimator</span></nav>
-    <div className="page-intro"><h1>Shipping estimator</h1><p>Compare sample international rates for items that are ready to leave the warehouse.</p></div>
+    <div className="page-intro"><h1>Shipping estimator</h1><p>Compare estimated international rates for items that are ready to leave the warehouse.</p></div>
     <EstimateContent order={typeof order === 'string' ? order : ''} demo={demo === '1'} />
   </div>;
 }

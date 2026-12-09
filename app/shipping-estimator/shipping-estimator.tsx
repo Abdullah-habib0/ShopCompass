@@ -64,7 +64,7 @@ export function EstimatorForm({ orders, reference, hosted = false }: { orders: D
       <button className="button primary" type="submit" disabled={pending}>{pending ? 'Getting estimate…' : 'Get estimate'}</button>
     </form>
     <section className="content-card quote-card" aria-live="polite">
-      <div className="quote-title"><h2><Truck size={20} /> Shipping options</h2><span className="source-badge">Demo rates</span></div>
+      <div className="quote-title"><h2><Truck size={20} /> Shipping options</h2><span className="source-badge">Estimated rates</span></div>
       {!quote ? <p>Select warehouse items and a destination to compare delivery windows and prices.</p> : <>
         <p>{quote.destination} · {quote.billableWeight.toFixed(1)} kg billable weight</p>
         <table><thead><tr><th>Shipping line</th><th>Delivery window</th><th>Price</th></tr></thead><tbody>{quote.lines.map((line, index) => <tr key={line.name}><td><label><input type="radio" name="shipping-line" checked={lineIndex === index} onChange={() => setLineIndex(index)} /> {line.name}</label></td><td>{line.eta}</td><td>{money(line.price)} USD</td></tr>)}</tbody></table>
@@ -76,7 +76,7 @@ export function EstimatorForm({ orders, reference, hosted = false }: { orders: D
 
 export function ShippingEstimator({ reference }: { reference: string }) {
   const { ready, role, expired } = useDemoSession();
-  if (!ready) return <p role="status">Loading demo warehouse items…</p>;
+  if (!ready) return <p role="status">Loading warehouse items…</p>;
   if (role === 'Guest') return <AccountNotice feature="shipping estimates" destination={reference ? `/shipping-estimator?demo=1&order=${encodeURIComponent(reference)}` : '/shipping-estimator?demo=1'} expired={expired} />;
   return <EstimatorForm key={`${role}:${reference}`} orders={getOrders(role)} reference={reference} />;
 }

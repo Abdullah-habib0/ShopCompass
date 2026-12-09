@@ -9,7 +9,7 @@ export default async function CartPage() {
   const session = await getOrderSession();
   return <div className="wrap content-page">
     <nav className="breadcrumb" aria-label="Breadcrumb"><Link href="/">Home</Link><ChevronRight size={15} /><span aria-current="page">Cart</span></nav>
-    <div className="page-intro"><h1>Cart</h1><p>Place a demo order to try warehouse check-in and international tracking. No payment is collected.</p></div>
+    <div className="page-intro"><h1>Cart</h1><p>Review your items before placing an order. No payment is collected.</p></div>
     <CartView signedIn={session.mode === 'signed-in'} />
   </div>;
 }

@@ -13,7 +13,7 @@ type ParcelSummary = { reference: string; destination: string; weight: number; s
 
 export function OrdersView({ view }: { view: OrderView }) {
   const { ready, role, expired } = useDemoSession();
-  if (!ready) return <p role="status">Loading demo orders…</p>;
+  if (!ready) return <p role="status">Loading orders…</p>;
   if (role === 'Guest') return <AccountNotice feature={view} destination={`/orders?view=${view}&demo=1`} expired={expired} />;
   return <OrdersTable view={view} orders={getOrders(role)} demo />;
 }
