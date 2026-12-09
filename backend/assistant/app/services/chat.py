@@ -5,15 +5,17 @@ from uuid import UUID, uuid4
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.types import Command
 
+from app.agent.approval import current_proposal, proposal_expired, public_proposal
 from app.agent.cart_pause import cart_expired, matches_change
 from app.agent.graph import BudgetExceeded, TurnContext
 from app.repositories.conversations import Conversations, Identity, ThreadUnavailable
+from app.repositories.proposals import Proposals
 from app.services.cart import CartSnapshot
 
 
 class ChatService:
-    def __init__(self, graph, conversations: Conversations, *, deadline: int, daily_tokens: int):
-        self.graph, self.conversations = graph, conversations
+    def __init__(self, graph, conversations: Conversations, proposals: Proposals, *, deadline: int, daily_tokens: int):
+        self.graph, self.conversations, self.proposals = graph, conversations, proposals
         self.deadline, self.daily_tokens = deadline, daily_tokens
 
     def config(self, thread: UUID) -> dict:
@@ -42,15 +44,31 @@ class ChatService:
                 context = TurnContext(self.reserve, monotonic() + self.deadline, identity.token, cart=cart)
                 if thread:
                     state = await self.graph.aget_state(config)
+                    proposal = current_proposal(state.values)
+                    if proposal and not await self.expire_proposal(identity, thread, proposal, config):
+                        return {"thread_id": thread, "reply": "", "proposal": public_proposal(proposal)}
                     if pending := current_cart(state.values):
                         if not cart_expired(pending):
                             return {"thread_id": thread_id, "reply": "", "cart_command": pending}
                         await self.graph.ainvoke(Command(resume={"status": "expired"}), config, context=context)
                 result = await self.graph.ainvoke({"messages": [HumanMessage(content=message)]}, config, context=context)
+                if proposed := current_proposal(result):
+                    await self.proposals.record(thread_id, identity.identifier, proposed)
+                    return {"thread_id": thread_id, "reply": "", "proposal": public_proposal(proposed)}
                 if command := current_cart(result):
                     return {"thread_id": thread_id, "reply": "", "cart_command": command}
                 reply = reply_text(result["messages"][-1]) or "I couldn’t complete that request."
                 return {"thread_id": thread_id, "reply": reply, "products": list(context.products.values())}
+
+    async def expire_proposal(self, identity: Identity, thread: UUID, proposal: dict, config: dict) -> bool:
+        await self.proposals.record(thread, identity.identifier, proposal)
+        if not proposal_expired(proposal):
+            return False
+        record = await self.proposals.get(thread, identity.identifier, UUID(proposal["id"]))
+        if record and record["state"] != "pending":
+            return False
+        await self.graph.ainvoke(Command(resume={"reply": "This confirmation expired. Ask me to prepare it again."}), config)
+        return True
 
     async def history(self, identity: Identity, thread: UUID) -> dict:
         async with self.conversations.claim(thread, identity):
@@ -63,7 +81,11 @@ class ChatService:
                 or (isinstance(message, AIMessage) and not message.tool_calls and reply_text(message))
             ]
 
-            return {"messages": history, "cart_command": current_cart(state.values)}
+            proposal = current_proposal(state.values)
+            if proposal:
+                await self.proposals.record(thread, identity.identifier, proposal)
+            return {"messages": history, "cart_command": current_cart(state.values),
+                    "proposal": public_proposal(proposal) if proposal else None}
 
     async def cart_ack(self, identity: Identity, thread: UUID, command: UUID, status: str, cart: CartSnapshot) -> dict:
         async with self.conversations.claim(thread, identity):

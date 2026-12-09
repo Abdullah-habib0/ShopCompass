@@ -9,7 +9,11 @@ import { isCartCommand, type CartReceipt } from '../../lib/assistant-cart';
 import { useCart } from '../cart/cart-session';
 
 type Product = { id: string; name: string; price: number; stock: Stock };
-type Message = { role: 'customer' | 'assistant'; text: string; products?: Product[] };
+type Message = { role: 'customer' | 'assistant'; text: string; products?: Product[]; href?: string };
+type Proposal = { id: string; expires_at: string } & (
+  { kind: 'order'; payload: { items: { id: string; name: string; quantity: number; option: string }[]; subtotal_usd: number } }
+  | { kind: 'parcel'; payload: { references: string[]; destination: string } }
+);
 const threadKey = 'shopcompass-assistant-thread';
 
 async function requestAssistant(path: string, method: string, body: object) {
@@ -22,6 +26,7 @@ export function LiveConversation({ onClose }: { onClose?: () => void }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [thread, setThread] = useState<string>();
   const [input, setInput] = useState('');
+  const [proposal, setProposal] = useState<Proposal>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const log = useRef<HTMLDivElement>(null);
@@ -32,6 +37,7 @@ export function LiveConversation({ onClose }: { onClose?: () => void }) {
     let active = true;
     setMessages([]);
     setThread(undefined);
+    setProposal(undefined);
     setError('');
     setPending(false);
     if (pathname === '/sign-in') {
@@ -52,6 +58,7 @@ export function LiveConversation({ onClose }: { onClose?: () => void }) {
       if (!active) return;
       setThread(stored);
       setMessages(history.messages);
+      setProposal(history.proposal || undefined);
       if (history.cart_command) {
         const reply = await acknowledgeCart(stored, history.cart_command);
         if (active && reply) setMessages((current) => [...current, { role: 'assistant', text: reply }]);
@@ -94,6 +101,7 @@ export function LiveConversation({ onClose }: { onClose?: () => void }) {
       sessionStorage.setItem(threadKey, result.thread_id);
       setInput('');
       setMessages((current) => [...current, { role: 'customer', text: message }]);
+      setProposal(result.proposal || undefined);
       const reply = result.cart_command ? await acknowledgeCart(result.thread_id, result.cart_command) : result.reply;
       if (reply) setMessages((current) => [...current, { role: 'assistant', text: reply, products: result.products }]);
     } catch {
@@ -103,9 +111,33 @@ export function LiveConversation({ onClose }: { onClose?: () => void }) {
     }
   }
 
+  async function confirmProposal() {
+    if (!proposal || !thread || pending) return;
+    setPending(true);
+    setError('');
+    try {
+      const response = await requestAssistant('/confirm', 'POST', {
+        thread_id: thread, proposal_id: proposal.id, cart_revision: cart.snapshot().revision,
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setError(result.detail || 'The action could not be confirmed. Try again.');
+        return;
+      }
+      if (result.cleared_cart_revision) await cart.clearIfRevision(result.cleared_cart_revision);
+      setProposal(undefined);
+      setMessages((current) => [...current, { role: 'assistant', text: result.reply, href: result.href }]);
+    } catch {
+      setError('The action could not be confirmed. Try again.');
+    } finally {
+      setPending(false);
+    }
+  }
+
   function clear() {
     sessionStorage.removeItem(threadKey);
     setThread(undefined);
+    setProposal(undefined);
     setMessages([]);
     setError('');
     setPending(false);
@@ -134,12 +166,27 @@ export function LiveConversation({ onClose }: { onClose?: () => void }) {
     </header>
     <div ref={log} className="assistant-messages" role="log" aria-live="polite" aria-label="Conversation">
       {!messages.length && <div className="assistant-welcome"><h3>What can I help you find?</h3><p>Ask about products, your cart, or tracking.</p></div>}
-      {messages.map(({ role, text, products }, index) => <div key={index} className={role === 'customer' ? 'user-message' : 'assistant-bubble'}>
+      {messages.map(({ role, text, products, href }, index) => <div key={index} className={role === 'customer' ? 'user-message' : 'assistant-bubble'}>
         <p>{text}</p>
+        {href && /^\/orders\/SCP?-\d{6}-(?:\d{4}|[A-F0-9]{16})$/.test(href) && <Link href={href} onClick={onClose}>View details</Link>}
         {Boolean(products?.length) && <ul>{products?.map((product) => <li key={product.id}>
           <Link href={`/products/${product.id}`} onClick={onClose}>{product.name}</Link> · {money(product.price)} · {product.stock}
         </li>)}</ul>}
       </div>)}
+      {proposal && <section className="assistant-bubble" aria-label="Action confirmation">
+        <strong>{proposal.kind === 'order' ? 'Review your order' : 'Review your parcel'}</strong>
+        {proposal.kind === 'order' ? <>
+          <ul>{proposal.payload.items.map((item) => <li key={item.id}>{item.quantity} × {item.name} · {item.option}</li>)}</ul>
+          <p>Items subtotal {money(proposal.payload.subtotal_usd)} USD</p>
+          <p>No payment is collected.</p>
+        </> : <>
+          <ul>{proposal.payload.references.map((reference) => <li key={reference}>{reference}</li>)}</ul>
+          <p>Destination {proposal.payload.destination}</p>
+        </>}
+        <button className="button primary" type="button" onClick={confirmProposal} disabled={pending}>
+          {proposal.kind === 'order' ? 'Confirm order' : 'Confirm parcel'}
+        </button>
+      </section>}
       {pending && <p role="status">Working on your request…</p>}
       {error && <p role="alert">{error}</p>}
     </div>

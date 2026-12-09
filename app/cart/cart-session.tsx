@@ -100,6 +100,10 @@ function useCartState() {
     ...cart, ready, add, apply, snapshot: () => cartSnapshot(syncCart()),
     remove: (id: string) => updateLines((lines) => lines.filter((line) => line.id !== id)),
     clear: () => updateLines(() => []),
+    clearIfRevision: (revision: string) => locked(() => {
+      const current = syncCart();
+      if (current.requestId === revision) save({ ...current, lines: [], requestId: crypto.randomUUID() });
+    }),
   };
 }
 

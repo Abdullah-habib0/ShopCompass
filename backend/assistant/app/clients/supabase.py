@@ -7,6 +7,10 @@ class StoreUnavailable(Exception):
     """The data requested from ShopCompass could not be loaded."""
 
 
+class StoreRejected(Exception):
+    """ShopCompass rejected the requested transaction."""
+
+
 class SessionInvalid(Exception):
     """The customer session could not be authenticated."""
 
@@ -51,6 +55,8 @@ class Supabase:
             response = await self.http.request(
                 method, f"{self.url}/rest/v1/{path}", headers=headers, **kwargs
             )
+            if response.status_code in (400, 404, 409) and response.json().get("code") in {"55000", "P0002", "22023"}:
+                raise StoreRejected()
             response.raise_for_status()
             return response.json() if response.content else None
         except (httpx.HTTPError, ValueError):
