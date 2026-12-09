@@ -10,6 +10,7 @@ import { destinations } from '../../lib/shipping';
 import { useDemoSession, type DemoRole } from '../demo-session';
 import { OrderStatus, TrackingTimeline } from '../order-ui';
 import { StockChip } from '../product-card';
+import { LiveConversation } from './live-conversation';
 
 type Turn = { question: string; time: string; answer?: AssistantAnswer };
 type Scenario = { prompt: string; expired?: boolean; delay?: number };
@@ -123,10 +124,16 @@ function Conversation({ role, expired, onClose, scenario }: { role: DemoRole; ex
   </section>;
 }
 
-export function AssistantDock() {
+export function AssistantDock({ live }: { live: boolean }) {
   const { role, expired } = useDemoSession();
   const dialog = useRef<HTMLDialogElement>(null);
-  function open() { if (dialog.current && !dialog.current.open) dialog.current.showModal(); }
+  const [isOpen, setOpen] = useState(false);
+  function open() {
+    if (dialog.current && !dialog.current.open) {
+      setOpen(true);
+      dialog.current.showModal();
+    }
+  }
   function close() { dialog.current?.close(); }
   useEffect(() => {
     window.addEventListener('shopcompass:chat', open);
@@ -134,7 +141,9 @@ export function AssistantDock() {
   }, []);
   return <>
     <button type="button" className="chat-button" aria-label="Open shopping assistant" onClick={open}><Compass size={22} /><span>Ask ShopCompass</span></button>
-    <dialog ref={dialog} className="assistant-dialog" aria-label="ShopCompass Assistant"><Conversation key={`${role}:${expired}`} role={role} expired={expired} onClose={close} /></dialog>
+    <dialog ref={dialog} className="assistant-dialog" aria-label="ShopCompass Assistant" onClose={() => setOpen(false)}>
+      {live ? isOpen && <LiveConversation onClose={close} /> : <Conversation key={`${role}:${expired}`} role={role} expired={expired} onClose={close} />}
+    </dialog>
   </>;
 }
 

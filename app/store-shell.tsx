@@ -26,7 +26,7 @@ function SearchFromUrl() {
   return <SearchBar key={params.toString()} query={params.get('q') || ''} source={params.get('source') || ''} />;
 }
 
-export function StoreShell({ children }: { children: React.ReactNode }) {
+export function StoreShell({ children, assistantEnabled }: { children: React.ReactNode; assistantEnabled: boolean }) {
   const [country, setCountry] = useState('United States');
 
   useEffect(() => {
@@ -60,6 +60,6 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
       </div>
       <div className="wrap footer-bottom" id="about"><span id="policies">ShopCompass</span><Link href="/design-system">Design System</Link></div>
     </footer>
-    <AssistantDock />
+    <AssistantDock live={assistantEnabled} />
   </>;
 }

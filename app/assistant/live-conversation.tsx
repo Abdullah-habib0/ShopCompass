@@ -1,0 +1,133 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Compass, RotateCcw, Send, Trash2, X } from 'lucide-react';
+import { money, type Stock } from '../../lib/catalog';
+
+type Product = { id: string; name: string; price: number; stock: Stock };
+type Message = { role: 'customer' | 'assistant'; text: string; products?: Product[] };
+const threadKey = 'shopcompass-assistant-thread';
+
+async function requestAssistant(path: string, method: string, body: object) {
+  return fetch(`/api/assistant${path}`, {
+    method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+}
+
+export function LiveConversation({ onClose }: { onClose?: () => void }) {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [thread, setThread] = useState<string>();
+  const [input, setInput] = useState('');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const log = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+
+  useEffect(() => {
+    let active = true;
+    setMessages([]);
+    setThread(undefined);
+    setError('');
+    if (pathname === '/sign-in') {
+      sessionStorage.removeItem(threadKey);
+      return;
+    }
+    const stored = sessionStorage.getItem(threadKey);
+    if (!stored) return;
+    setPending(true);
+    void requestAssistant('/history', 'POST', { thread_id: stored }).then(async (response) => {
+      if (!active) return;
+      if (response.status === 404 || response.status === 401) {
+        sessionStorage.removeItem(threadKey);
+        return;
+      }
+      if (!response.ok) throw new Error();
+      const history = await response.json();
+      if (!active) return;
+      setThread(stored);
+      setMessages(history);
+    }).catch(() => { if (active) setError('Your conversation could not be loaded.'); })
+      .finally(() => { if (active) setPending(false); });
+    return () => { active = false; };
+  }, [pathname]);
+
+  useEffect(() => {
+    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [messages, pending]);
+
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    const message = input.trim();
+    if (!message || pending) return;
+    setPending(true);
+    setError('');
+    try {
+      const response = await requestAssistant('', 'POST', { message, thread_id: thread });
+      const result = await response.json();
+      if (!response.ok) {
+        if (response.status === 404) clear();
+        setError(result.detail || 'The assistant could not answer. Try again.');
+        return;
+      }
+      setThread(result.thread_id);
+      sessionStorage.setItem(threadKey, result.thread_id);
+      setInput('');
+      setMessages((current) => [...current, { role: 'customer', text: message }, {
+        role: 'assistant', text: result.reply, products: result.products,
+      }]);
+    } catch {
+      setError('The assistant could not answer. Try again.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function clear() {
+    sessionStorage.removeItem(threadKey);
+    setThread(undefined);
+    setMessages([]);
+    setError('');
+    setPending(false);
+  }
+
+  async function deleteChat() {
+    if (!thread || pending) return;
+    setPending(true);
+    try {
+      const result = await requestAssistant('', 'DELETE', { thread_id: thread });
+      if (result.ok || result.status === 404) clear();
+      else setError('Your conversation could not be deleted.');
+    } catch {
+      setError('Your conversation could not be deleted.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return <section className="assistant-panel" aria-label="ShopCompass Assistant">
+    <header className="assistant-top">
+      <span className="assistant-avatar"><Compass size={22} /></span><div><h2>ShopCompass Assistant</h2></div>
+      <button type="button" className="icon-button new-chat" onClick={clear} disabled={pending} aria-label="New chat"><RotateCcw size={18} /></button>
+      {thread && <button type="button" className="icon-button" onClick={deleteChat} disabled={pending} aria-label="Delete chat"><Trash2 size={18} /></button>}
+      {onClose && <button type="button" className="icon-button" onClick={onClose} aria-label="Close assistant"><X size={21} /></button>}
+    </header>
+    <div ref={log} className="assistant-messages" role="log" aria-live="polite" aria-label="Conversation">
+      {!messages.length && <div className="assistant-welcome"><h3>What can I help you find?</h3><p>Ask about ShopCompass products.</p></div>}
+      {messages.map(({ role, text, products }, index) => <div key={index} className={role === 'customer' ? 'user-message' : 'assistant-bubble'}>
+        <p>{text}</p>
+        {Boolean(products?.length) && <ul>{products?.map((product) => <li key={product.id}>
+          <Link href={`/products/${product.id}`} onClick={onClose}>{product.name}</Link> · {money(product.price)} · {product.stock}
+        </li>)}</ul>}
+      </div>)}
+      {pending && <p role="status">Working on your request…</p>}
+      {error && <p role="alert">{error}</p>}
+    </div>
+    <form className="assistant-form" onSubmit={send}>
+      <div><input value={input} onChange={(event) => setInput(event.target.value)} placeholder="Ask about products"
+        aria-label="Message ShopCompass" maxLength={2000} />
+        <button type="submit" className="button primary" aria-label="Send message" disabled={pending || !input.trim()}><Send size={19} /></button></div>
+    </form>
+  </section>;
+}
