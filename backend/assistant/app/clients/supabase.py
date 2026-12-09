@@ -37,10 +37,19 @@ class Supabase:
     async def rpc(self, name: str, body: dict, token: str | None = None) -> object:
         return await self._request("POST", f"rpc/{name}", token, json=body)
 
+    async def insert_if_missing(self, path: str, body: dict, token: str) -> None:
+        await self._request("POST", path, token, json=body, prefer="resolution=ignore-duplicates,return=minimal")
+
+    async def delete(self, path: str, params: dict, token: str) -> None:
+        await self._request("DELETE", path, token, params=params)
+
     async def _request(self, method: str, path: str, token: str | None, **kwargs) -> object:
         try:
+            headers = self.headers(token)
+            if prefer := kwargs.pop("prefer", None):
+                headers["Prefer"] = prefer
             response = await self.http.request(
-                method, f"{self.url}/rest/v1/{path}", headers=self.headers(token), **kwargs
+                method, f"{self.url}/rest/v1/{path}", headers=headers, **kwargs
             )
             response.raise_for_status()
             return response.json() if response.content else None
