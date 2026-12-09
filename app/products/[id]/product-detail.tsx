@@ -71,9 +71,9 @@ export function ProductDetail({ item, favoriteAction }: { item: Product; favorit
         </>}
         <div className="variant-group"><h2>Quantity</h2><div className="quantity-control"><button type="button" onClick={() => setQuantity(quantity - 1)} disabled={quantity <= 1} aria-label="Decrease quantity"><Minus size={17} /></button><output aria-label="Quantity">{quantity}</output><button type="button" onClick={() => setQuantity(quantity + 1)} disabled={unavailable || quantity >= limit} aria-label="Increase quantity"><Plus size={17} /></button></div></div>
         <div className="detail-action-bar">
-          <button className="button primary" type="button" disabled={unavailable || !cart.ready} onClick={() => setNotice(cart.add({
+          <button className="button primary" type="button" disabled={unavailable || !cart.ready} onClick={() => void cart.add({
             id: item.id, name: item.name, price: item.price, quantity, limit, option: item.option?.label ?? `${color} · ${size}`,
-          }))}><ShoppingBag size={17} /> Add to cart</button>
+          }).then(setNotice)}><ShoppingBag size={17} /> Add to cart</button>
           {favoriteAction ?? <button className="button secondary" type="button" onClick={() => setNotice('Favorites are temporarily unavailable.')}><Heart size={17} /> Save to favorites</button>}
         </div>
         {notice && <p className="detail-notice" role="status">{notice} {notice === 'Added to your cart.' && <Link href="/cart">View cart</Link>}</p>}

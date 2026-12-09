@@ -1,6 +1,9 @@
 from re import search
 
 WRITE_REQUESTS = {
+    "add_to_cart": r"\badd\b.*\bcart\b|\bput\b.*\bcart\b",
+    "remove_from_cart": r"\b(?:remove|delete|take)\b.*\bcart\b",
+    "set_cart_quantity": r"\b(?:change|set|update|increase|decrease)\b.*\b(?:cart|quantity)\b",
     "save_favorite": r"\b(?:save|favou?rite|wishlist)\b|\badd\b.*\b(?:favou?rites|wishlist)\b",
     "remove_favorite": r"\b(?:unsave|unfavou?rite)\b|\b(?:remove|delete)\b.*\b(?:favou?rites|wishlist)\b",
 }

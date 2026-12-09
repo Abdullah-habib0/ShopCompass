@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Compass, RotateCcw, Send, Trash2, X } from 'lucide-react';
 import { money, type Stock } from '../../lib/catalog';
+import { isCartCommand, type CartReceipt } from '../../lib/assistant-cart';
+import { useCart } from '../cart/cart-session';
 
 type Product = { id: string; name: string; price: number; stock: Stock };
 type Message = { role: 'customer' | 'assistant'; text: string; products?: Product[] };
@@ -24,12 +26,14 @@ export function LiveConversation({ onClose }: { onClose?: () => void }) {
   const [error, setError] = useState('');
   const log = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
+  const cart = useCart();
 
   useEffect(() => {
     let active = true;
     setMessages([]);
     setThread(undefined);
     setError('');
+    setPending(false);
     if (pathname === '/sign-in') {
       sessionStorage.removeItem(threadKey);
       return;
@@ -47,7 +51,11 @@ export function LiveConversation({ onClose }: { onClose?: () => void }) {
       const history = await response.json();
       if (!active) return;
       setThread(stored);
-      setMessages(history);
+      setMessages(history.messages);
+      if (history.cart_command) {
+        const reply = await acknowledgeCart(stored, history.cart_command);
+        if (active && reply) setMessages((current) => [...current, { role: 'assistant', text: reply }]);
+      }
     }).catch(() => { if (active) setError('Your conversation could not be loaded.'); })
       .finally(() => { if (active) setPending(false); });
     return () => { active = false; };
@@ -57,6 +65,17 @@ export function LiveConversation({ onClose }: { onClose?: () => void }) {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [messages, pending]);
 
+  async function acknowledgeCart(threadId: string, command: unknown) {
+    if (!isCartCommand(command)) throw new Error('Invalid cart request.');
+    const receipt: CartReceipt = await cart.apply(command);
+    const response = await requestAssistant('/cart-ack', 'POST', {
+      thread_id: threadId, command_id: command.id, ...receipt,
+    });
+    if (!response.ok) throw new Error('The cart result could not be confirmed.');
+    const result = await response.json();
+    return typeof result.reply === 'string' ? result.reply : '';
+  }
+
   async function send(event: FormEvent) {
     event.preventDefault();
     const message = input.trim();
@@ -64,7 +83,7 @@ export function LiveConversation({ onClose }: { onClose?: () => void }) {
     setPending(true);
     setError('');
     try {
-      const response = await requestAssistant('', 'POST', { message, thread_id: thread });
+      const response = await requestAssistant('', 'POST', { message, thread_id: thread, cart: cart.snapshot() });
       const result = await response.json();
       if (!response.ok) {
         if (response.status === 404) clear();
@@ -74,9 +93,9 @@ export function LiveConversation({ onClose }: { onClose?: () => void }) {
       setThread(result.thread_id);
       sessionStorage.setItem(threadKey, result.thread_id);
       setInput('');
-      setMessages((current) => [...current, { role: 'customer', text: message }, {
-        role: 'assistant', text: result.reply, products: result.products,
-      }]);
+      setMessages((current) => [...current, { role: 'customer', text: message }]);
+      const reply = result.cart_command ? await acknowledgeCart(result.thread_id, result.cart_command) : result.reply;
+      if (reply) setMessages((current) => [...current, { role: 'assistant', text: reply, products: result.products }]);
     } catch {
       setError('The assistant could not answer. Try again.');
     } finally {
@@ -114,7 +133,7 @@ export function LiveConversation({ onClose }: { onClose?: () => void }) {
       {onClose && <button type="button" className="icon-button" onClick={onClose} aria-label="Close assistant"><X size={21} /></button>}
     </header>
     <div ref={log} className="assistant-messages" role="log" aria-live="polite" aria-label="Conversation">
-      {!messages.length && <div className="assistant-welcome"><h3>What can I help you find?</h3><p>Ask about ShopCompass products.</p></div>}
+      {!messages.length && <div className="assistant-welcome"><h3>What can I help you find?</h3><p>Ask about products, your cart, or tracking.</p></div>}
       {messages.map(({ role, text, products }, index) => <div key={index} className={role === 'customer' ? 'user-message' : 'assistant-bubble'}>
         <p>{text}</p>
         {Boolean(products?.length) && <ul>{products?.map((product) => <li key={product.id}>
@@ -125,9 +144,9 @@ export function LiveConversation({ onClose }: { onClose?: () => void }) {
       {error && <p role="alert">{error}</p>}
     </div>
     <form className="assistant-form" onSubmit={send}>
-      <div><input value={input} onChange={(event) => setInput(event.target.value)} placeholder="Ask about products"
+      <div><input value={input} onChange={(event) => setInput(event.target.value)} placeholder="Ask ShopCompass"
         aria-label="Message ShopCompass" maxLength={2000} />
-        <button type="submit" className="button primary" aria-label="Send message" disabled={pending || !input.trim()}><Send size={19} /></button></div>
+        <button type="submit" className="button primary" aria-label="Send message" disabled={pending || !input.trim() || !cart.ready}><Send size={19} /></button></div>
     </form>
   </section>;
 }
