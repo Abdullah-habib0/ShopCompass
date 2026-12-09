@@ -3,9 +3,8 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
-import { ChevronDown, Compass, Globe2, Heart, Package, Search, ShieldCheck, ShoppingBag, UserRound, X } from 'lucide-react';
+import { ChevronDown, Compass, Globe2, Heart, Package, Search, ShoppingBag, UserRound, X } from 'lucide-react';
 import { categories, sources } from '../lib/catalog';
-import { roles, useDemoSession } from './demo-session';
 import { AssistantDock } from './assistant/assistant-panel';
 
 export function Brand() {
@@ -28,7 +27,6 @@ function SearchFromUrl() {
 }
 
 export function StoreShell({ children }: { children: React.ReactNode }) {
-  const { role, selectRole } = useDemoSession();
   const [country, setCountry] = useState('United States');
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -41,12 +39,6 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
   return <>
     <a className="skip" href="#main-content">Skip to content</a>
     <header className="site-header">
-      <div className="demo-bar"><div className="wrap demo-inner">
-        <span><ShieldCheck size={17} /> Demo store: synthetic data</span>
-        <div className="roles" role="group" aria-label="Demo customer">
-          {roles.map((value) => <button key={value} type="button" onClick={() => selectRole(value)} aria-pressed={role === value}>{value}</button>)}
-        </div>
-      </div></div>
       <div className="utility"><div className="wrap utility-inner">
         <label><Globe2 size={15} /> <span>Ship to</span> <select aria-label="Ship to country" value={country} onChange={(event) => {
           setCountry(event.target.value);
