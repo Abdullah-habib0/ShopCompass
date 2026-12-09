@@ -46,8 +46,3 @@ export async function findCustomerOrder(client: SupabaseClient, reference: strin
     .overrideTypes<OrderRow | null, { merge: false }>();
   return error ? { error: true } as const : { order: data ? toOrder(data) : null };
 }
-
-export function safeOrderDestination(value: unknown) {
-  if (typeof value !== 'string') return '/orders';
-  return /^\/orders(?:\/SCP?-\d{6}-\d{4}|\?view=(?:orders|warehouse|parcels))?$/i.test(value) ? value : '/orders';
-}

@@ -38,6 +38,15 @@ function productsFromRows(rows: unknown): Product[] | null {
   return products.every((product) => product !== null) ? products : null;
 }
 
+/** Fetches saved products in one request and leaves display ordering to the caller. */
+export async function readDatabaseProducts(ids: readonly string[]) {
+  if (!ids.length) return [];
+  const client = catalogClient();
+  if (!client) return null;
+  const { data, error } = await client.from('catalog_products').select(columns).in('id', ids);
+  return error ? null : productsFromRows(data);
+}
+
 /** Reads a counted search page without downloading the catalog. */
 export async function searchDatabaseCatalog(search: CatalogQuery): Promise<CatalogPage | null> {
   const client = catalogClient();
