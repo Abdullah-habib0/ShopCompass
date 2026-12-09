@@ -1,13 +1,25 @@
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
-import { OrderDetailView } from './order-detail-view';
+import { OrderDetail, OrderDetailView } from './order-detail-view';
+import { AccountNotice } from '../../demo-session';
+import { findCustomerOrder } from '../../../backend/orders';
+import { getOrderSession } from '../../../backend/supabase/server';
 
 export const metadata = { title: 'Order details' };
 
-export default async function OrderDetailPage({ params }: { params: Promise<{ reference: string }> }) {
-  const { reference } = await params;
+async function OrderContent({ reference, demo }: { reference: string; demo: boolean }) {
+  const session = demo ? { mode: 'demo' } as const : await getOrderSession();
+  if (session.mode === 'demo') return <OrderDetailView reference={reference} />;
+  if (session.mode === 'guest') return <AccountNotice feature="orders" destination={`/orders/${encodeURIComponent(reference)}`} demo={false} />;
+  const result = await findCustomerOrder(session.supabase, reference);
+  if ('error' in result) return <section className="empty-state"><h1>Order details are unavailable</h1><p>Please try again in a moment.</p></section>;
+  return <OrderDetail order={result.order} />;
+}
+
+export default async function OrderDetailPage({ params, searchParams }: { params: Promise<{ reference: string }>; searchParams: Promise<{ demo?: string }> }) {
+  const [{ reference }, { demo }] = await Promise.all([params, searchParams]);
   return <div className="wrap content-page">
-    <nav className="breadcrumb" aria-label="Breadcrumb"><Link href="/">Home</Link><ChevronRight size={15} /><Link href="/orders">My orders</Link><ChevronRight size={15} /><span aria-current="page">Order details</span></nav>
-    <OrderDetailView reference={reference} />
+    <nav className="breadcrumb" aria-label="Breadcrumb"><Link href="/">Home</Link><ChevronRight size={15} /><Link href={demo === '1' ? '/orders?demo=1' : '/orders'}>My orders</Link><ChevronRight size={15} /><span aria-current="page">Order details</span></nav>
+    <OrderContent reference={reference} demo={demo === '1'} />
   </div>;
 }

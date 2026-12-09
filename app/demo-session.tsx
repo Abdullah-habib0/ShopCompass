@@ -69,11 +69,12 @@ export function useDemoSession() {
   return session;
 }
 
-export function AccountNotice({ feature, destination, expired }: { feature: string; destination: string; expired?: boolean }) {
+export function AccountNotice({ feature, destination, expired, demo = true }: { feature: string; destination: string; expired?: boolean; demo?: boolean }) {
   const query = new URLSearchParams({ next: destination });
+  if (demo) query.set('demo', '1');
   if (expired) query.set('expired', '1');
   return <section className="empty-state account-notice"><LockKeyhole size={29} />
-    <h2>{expired ? 'Your session expired' : `Sign in to see your ${feature}`}</h2><p>Use a test customer to view sample account information.</p>
+    <h2>{expired ? 'Your session expired' : `Sign in to see your ${feature}`}</h2><p>{demo ? 'Use a test customer to view sample account information.' : 'Sign in with the email and password for your ShopCompass account.'}</p>
     <Link className="button primary" href={`/sign-in?${query}`}>{expired ? 'Sign in again' : 'Sign in'}</Link>
   </section>;
 }
