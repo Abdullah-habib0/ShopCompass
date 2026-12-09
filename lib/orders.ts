@@ -3,6 +3,7 @@ import { catalog } from './catalog';
 
 export const stageNames = ['Ordered', 'Purchased', 'In warehouse', 'Inspecting', 'Parcel packed', 'Shipped', 'In customs', 'Delivered', 'Issue'] as const;
 export type OrderStage = typeof stageNames[number];
+export type TrackingEvent = { status: OrderStage; title: string; detail: string; time: string };
 export type DemoOrder = {
   reference: string;
   date: string;

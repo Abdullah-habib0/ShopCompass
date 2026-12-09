@@ -4,6 +4,7 @@ import { OrderDetail, OrderDetailView } from './order-detail-view';
 import { AccountNotice } from '../../demo-session';
 import { findCustomerOrder } from '../../../backend/orders';
 import { getOrderSession } from '../../../backend/supabase/server';
+import { getOrderTracking, usesDatabaseLogistics } from '../../../backend/shipping/service';
 
 export const metadata = { title: 'Order details' };
 
@@ -13,7 +14,9 @@ async function OrderContent({ reference, demo }: { reference: string; demo: bool
   if (session.mode === 'guest') return <AccountNotice feature="orders" destination={`/orders/${encodeURIComponent(reference)}`} demo={false} />;
   const result = await findCustomerOrder(session.supabase, reference);
   if ('error' in result) return <section className="empty-state"><h1>Order details are unavailable</h1><p>Please try again in a moment.</p></section>;
-  return <OrderDetail order={result.order} />;
+  const logistics = usesDatabaseLogistics();
+  const events = logistics && result.order ? await getOrderTracking(session.supabase, result.order.reference) : undefined;
+  return <OrderDetail order={result.order} events={events} logistics={logistics} />;
 }
 
 export default async function OrderDetailPage({ params, searchParams }: { params: Promise<{ reference: string }>; searchParams: Promise<{ demo?: string }> }) {

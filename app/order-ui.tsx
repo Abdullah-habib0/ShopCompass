@@ -1,5 +1,5 @@
 import { AlertTriangle, Camera, CheckCircle2, Clock3, Package, PackageCheck, ShoppingBag, Truck } from 'lucide-react';
-import type { getTrackingEvents, OrderStage } from '../lib/orders';
+import type { TrackingEvent, OrderStage } from '../lib/orders';
 
 const statusStyles = {
   Ordered: [ShoppingBag, 'info'], Purchased: [CheckCircle2, 'success'], 'In warehouse': [Package, 'success'],
@@ -12,7 +12,7 @@ export function OrderStatus({ status }: { status: OrderStage }) {
   return <span className={`order-status ${tone}`}><Icon size={15} aria-hidden="true" />{status}</span>;
 }
 
-export function TrackingTimeline({ events, compact = false }: { events: ReturnType<typeof getTrackingEvents>; compact?: boolean }) {
+export function TrackingTimeline({ events, compact = false }: { events: TrackingEvent[]; compact?: boolean }) {
   const format = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
   return <ol className={`timeline tracking-timeline${compact ? ' compact-timeline' : ''}`}>{events.map((event) => {
     const [Icon] = statusStyles[event.status];
