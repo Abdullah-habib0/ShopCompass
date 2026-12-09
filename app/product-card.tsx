@@ -19,6 +19,7 @@ export function ProductCard({ item, favoriteAction = <FavoriteButton />, extra }
     <div className="product-copy">
       <span className="source-badge">{item.source}</span>
       <h3><Link href={href}>{item.name}</Link></h3>
+      {item.option && <span className="product-meta">{item.option.label}</span>}
       <div className="prices"><strong>{money(item.price)}</strong>{item.original && <del>{money(item.original)}</del>}<span>USD</span></div>
       <p className="product-meta"><Star size={13} aria-hidden="true" /> {item.rating.toFixed(1)} <span aria-hidden="true">·</span> {soldCount(item.sold)} sold</p>
       {extra}

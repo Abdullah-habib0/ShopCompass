@@ -50,6 +50,7 @@ export function ProductDetail({ item }: { item: Product }) {
       <section className="gallery" aria-label="Product photos">
         <div className={`gallery-main gallery-view-${view}`}><img src={photo(item.image)} alt={`${item.name}, ${gallery[view].toLowerCase()}`} width={384} height={384} /></div>
         <div className="gallery-thumbnails">{gallery.map((label, index) => <button type="button" key={label} className={`gallery-view-${index}`} aria-label={label} aria-pressed={view === index} onClick={() => setView(index)}><img src={photo(item.image)} alt="" width={80} height={80} /></button>)}</div>
+        {item.option && <p className="product-meta">Photos show the base product.</p>}
       </section>
       <div className="detail-copy">
         <span className="source-badge">{item.source}</span>
@@ -59,8 +60,13 @@ export function ProductDetail({ item }: { item: Product }) {
         <p className="product-meta"><Star size={15} aria-hidden="true" /> {item.rating.toFixed(1)} · {soldCount(item.sold)} sold</p>
         <div className="detail-price"><div className="prices"><strong>{money(item.price)}</strong>{item.original && <del>{money(item.original)}</del>}<span>USD</span></div><p>Approx. {originalCurrency[0]} {originalPrice} at demo rates</p></div>
         <StockChip stock={item.stock} />
-        <div className="variant-group"><h2>Color <span>{color}</span></h2><div>{colors.map((value, index) => <button type="button" key={value} className="variant-color" style={{ '--swatch': swatches[value] } as React.CSSProperties} aria-label={value} aria-pressed={color === value} disabled={unavailable || (index === 2 && item.stock === 'Low stock')} onClick={() => setColor(value)} />)}</div></div>
-        <div className="variant-group"><h2>Size</h2><div>{sizes.map((value, index) => <button type="button" key={value} className="size-chip" aria-pressed={size === value} onClick={() => setSize(value)} disabled={unavailable || (index === sizes.length - 1 && sizes.length > 1)}>{value}</button>)}</div></div>
+        {item.option ? <div className="variant-group">
+          <h2>Listing option</h2><p>{item.option.label}</p>
+          <Link className="text-link" href={`/products/${item.option.baseId}`}>View base product</Link>
+        </div> : <>
+          <div className="variant-group"><h2>Color <span>{color}</span></h2><div>{colors.map((value, index) => <button type="button" key={value} className="variant-color" style={{ '--swatch': swatches[value] } as React.CSSProperties} aria-label={value} aria-pressed={color === value} disabled={unavailable || (index === 2 && item.stock === 'Low stock')} onClick={() => setColor(value)} />)}</div></div>
+          <div className="variant-group"><h2>Size</h2><div>{sizes.map((value, index) => <button type="button" key={value} className="size-chip" aria-pressed={size === value} onClick={() => setSize(value)} disabled={unavailable || (index === sizes.length - 1 && sizes.length > 1)}>{value}</button>)}</div></div>
+        </>}
         <div className="variant-group"><h2>Quantity</h2><div className="quantity-control"><button type="button" onClick={() => setQuantity(quantity - 1)} disabled={quantity <= 1} aria-label="Decrease quantity"><Minus size={17} /></button><output aria-label="Quantity">{quantity}</output><button type="button" onClick={() => setQuantity(quantity + 1)} disabled={unavailable || quantity >= limit} aria-label="Increase quantity"><Plus size={17} /></button></div></div>
         <div className="detail-action-bar">
           <button className="button primary" type="button" disabled={unavailable} onClick={() => setNotice('Cart preview only. No order was created.')}><ShoppingBag size={17} /> Add to cart</button>
@@ -81,7 +87,7 @@ export function ProductDetail({ item }: { item: Product }) {
       }}>{name}</button>)}</div>
       {tabs.map((name) => <div key={name} className="product-tab-body" id={`product-panel-${name}`} role="tabpanel" tabIndex={0} aria-labelledby={`product-tab-${name}`} hidden={tab !== name}>
         {name === 'Description' && <p>{item.name} is a {item.category.toLowerCase()} listing sourced from {item.source}. Check the selected variant and availability before comparing warehouse and shipping options.</p>}
-        {name === 'Specs' && <dl className="spec-list"><dt>Product ID</dt><dd><code>{shareCode}</code></dd><dt>Source</dt><dd>{item.source}</dd><dt>Category</dt><dd>{item.category}</dd><dt>Selected variant</dt><dd>{color} · {size}</dd></dl>}
+        {name === 'Specs' && <dl className="spec-list"><dt>Product ID</dt><dd><code>{shareCode}</code></dd><dt>Source</dt><dd>{item.source}</dd><dt>Category</dt><dd>{item.category}</dd><dt>Selected variant</dt><dd>{item.option?.label ?? `${color} · ${size}`}</dd></dl>}
         {name === 'Policies' && <p>International shipping is estimated separately. Inspection is a visual check, and return eligibility depends on the marketplace and the shipment stage. <Link href="/help">Read ShopCompass policies</Link>.</p>}
       </div>)}
     </section>
