@@ -1,4 +1,5 @@
 import { assortment } from './catalog-assortment';
+import { buildCatalogOptions } from './catalog-options';
 
 export const sources = ['Lotus Market', 'Kite Direct', 'Harbor Bazaar'] as const;
 export const departments = ['Fashion', 'Sneakers', 'Electronics', 'Home', 'Beauty', 'Collectibles'] as const;
@@ -15,6 +16,7 @@ export type Product = {
   sold: number;
   stock: Stock;
   image: number;
+  option?: { label: string; baseId: string };
   marketplace?: boolean;
 };
 
@@ -61,7 +63,8 @@ const categoryAdditions = Array.from({ length: assortmentRows }, (_, row) => row
   }),
 );
 
-export const catalog: Product[] = [...trending, ...categoryAdditions, ...keyboards, {
+const coreCatalog = [...trending, ...categoryAdditions, ...keyboards];
+export const catalog: Product[] = [...coreCatalog, ...buildCatalogOptions(coreCatalog, categoryAdditions), {
   id: 'willow-numpad', name: 'Willow Wireless Mechanical Numpad', category: 'Electronics', source: 'Lotus Market',
   price: 29, rating: 4.7, sold: 342, stock: 'Low stock', image: 2, marketplace: true,
 }];
