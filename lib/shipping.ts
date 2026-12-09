@@ -11,7 +11,7 @@ export function isDestination(input: string): input is Destination {
 }
 
 export function isEligible(order: DemoOrder) {
-  return order.status === 'In warehouse' && Boolean(order.warehouse && order.weight > 0 && order.dimensions.every((side) => side > 0));
+  return order.status === 'In warehouse' && !order.parcel && Boolean(order.warehouse && order.weight > 0 && order.dimensions.every((side) => side > 0));
 }
 
 export function estimateShipping(orders: DemoOrder[], destination: Destination) {

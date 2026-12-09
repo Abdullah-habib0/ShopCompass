@@ -317,6 +317,17 @@ dialog::backdrop { background: #17212b65; }
 .page-intro { margin-bottom: 22px; }
 .page-intro p { color: var(--muted); margin-top: 8px; max-width: 64ch; }
 .content-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; min-width: 0; }
+.fulfillment-card { max-width: 680px; margin-top: 20px; }
+.fulfillment-list { list-style: none; padding: 0; margin: 0 0 16px; }
+.fulfillment-list li { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.fulfillment-list li > div { flex: 1 1 200px; }
+.fulfillment-list p, .fulfillment-choice small { color: var(--muted); margin: 4px 0 0; display: block; }
+.fulfillment-form { display: grid; justify-items: start; gap: 12px; }
+.tracking-events .fulfillment-form { margin-top: 20px; }
+.fulfillment-form fieldset { width: 100%; margin: 0; padding: 0; border: 0; }
+.fulfillment-form legend { font-weight: 700; font-size: 20px; }
+.fulfillment-form select { min-height: 44px; max-width: 100%; }
+.fulfillment-choice { display: flex; gap: 10px; align-items: center; min-height: 44px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .service-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .service-card { display: flex; flex-direction: column; gap: 10px; }
 .service-card h2 { font-size: 1.25rem; }

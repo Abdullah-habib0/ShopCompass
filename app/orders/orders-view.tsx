@@ -9,6 +9,7 @@ import { OrderStatus } from '../order-ui';
 
 const views = ['orders', 'warehouse', 'parcels'] as const;
 export type OrderView = typeof views[number];
+type ParcelSummary = { reference: string; destination: string; weight: number; status: DemoOrder['status'] };
 
 export function OrdersView({ view }: { view: OrderView }) {
   const { ready, role, expired } = useDemoSession();
@@ -17,16 +18,22 @@ export function OrdersView({ view }: { view: OrderView }) {
   return <OrdersTable view={view} orders={getOrders(role)} demo />;
 }
 
-export function OrdersTable({ view, orders, demo = false }: { view: OrderView; orders: DemoOrder[]; demo?: boolean }) {
-  const rows = orders.filter((order) => view === 'orders' || (view === 'warehouse' ? order.warehouse : order.parcel));
+export function OrdersTable({ view, orders, demo = false, parcels = [] }: { view: OrderView; orders: DemoOrder[]; demo?: boolean; parcels?: ParcelSummary[] }) {
+  const rows = orders.filter((order) => view === 'orders' || (view === 'warehouse'
+    ? order.warehouse && (demo || order.status === 'In warehouse' || order.status === 'Inspecting')
+    : order.parcel));
 
   return <section className="orders-panel">
     <nav className="page-tabs" aria-label="Order views">{views.map((name) => <Link key={name} href={`/orders?view=${name}${demo ? '&demo=1' : ''}`} aria-current={view === name ? 'page' : undefined}>{name[0].toUpperCase() + name.slice(1)}</Link>)}</nav>
-    {!rows.length ? <div className="empty-state"><Package size={28} /><h2>{view === 'parcels' ? 'No parcels yet' : view === 'warehouse' ? 'No items at the warehouse' : 'No orders yet'}</h2><p>{view === 'parcels' ? 'Dispatched parcels will appear here.' : view === 'warehouse' ? 'Items will appear here when the warehouse checks them in.' : 'Orders will appear here after purchase.'}</p></div> :
+    {!rows.length && !parcels.length ? <div className="empty-state"><Package size={28} /><h2>{view === 'parcels' ? 'No parcels yet' : view === 'warehouse' ? 'No items at the warehouse' : 'No orders yet'}</h2><p>{view === 'parcels' ? 'Packed parcels will appear here.' : view === 'warehouse' ? 'Items will appear here when the warehouse checks them in.' : 'Orders will appear here after purchase.'}</p></div> :
       <table className="orders-table">
         <caption className="sr-only">{view} for your account</caption>
         <thead><tr><th>{view === 'parcels' ? 'Parcel' : 'Order'}</th><th>{view === 'parcels' ? 'Destination' : 'Items'}</th><th>Status</th><th>{view === 'parcels' ? 'Weight' : 'Date'}</th><th><span className="sr-only">Tracking</span></th></tr></thead>
-        <tbody>{rows.map((order) => {
+        <tbody>{parcels.map((parcel) => <tr key={parcel.reference}>
+          <td data-label="Parcel"><code>{parcel.reference}</code></td><td data-label="Destination">{parcel.destination}</td>
+          <td data-label="Status"><OrderStatus status={parcel.status} /></td><td data-label="Weight">{parcel.weight.toFixed(2)} kg</td>
+          <td><Link className="text-link" href={`/orders/${parcel.reference}`} aria-label={`Track ${parcel.reference}`}>Track <ArrowRight size={15} /></Link></td>
+        </tr>)}{rows.map((order) => {
           const items = getOrderItems(order);
           return <tr key={order.reference}>
             <td data-label={view === 'parcels' ? 'Parcel' : 'Order'}><code>{view === 'parcels' ? order.parcel?.reference : order.reference}</code></td>

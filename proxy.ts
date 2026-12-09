@@ -5,4 +5,4 @@ export function proxy(request: NextRequest) {
   return refreshSession(request);
 }
 
-export const config = { matcher: ['/sign-in', '/orders/:path*', '/favorites', '/products/:path*', '/shipping-estimator'] };
+export const config = { matcher: ['/sign-in', '/cart', '/orders/:path*', '/favorites', '/products/:path*', '/shipping-estimator'] };

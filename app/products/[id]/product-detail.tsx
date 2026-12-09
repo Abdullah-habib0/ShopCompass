@@ -6,6 +6,7 @@ import { Camera, Check, Copy, Heart, Minus, Plus, ShoppingBag, Star, Truck } fro
 import { money, photo, soldCount, type Product } from '../../../lib/catalog';
 import { services } from '../../../lib/services';
 import { StockChip } from '../../product-card';
+import { useCart } from '../../cart/cart-session';
 
 const tabs = ['Description', 'Specs', 'Policies'] as const;
 const gallery = ['Full product', 'Close-up', 'Detail crop'] as const;
@@ -20,6 +21,7 @@ const colorsByCategory = {
 const swatches = { Original: '#899572', Sand: '#c2ad8f', Olive: '#697357', Charcoal: '#3d403d', Ivory: '#eee7d7', Graphite: '#505254', Blush: '#dca8ac', Oat: '#ddd1bc', Sage: '#93a08b', Amber: '#a36228', Cream: '#e5d9c1' };
 
 export function ProductDetail({ item, favoriteAction }: { item: Product; favoriteAction?: React.ReactNode }) {
+  const cart = useCart();
   const colors = colorsByCategory[item.category] as (keyof typeof swatches)[];
   const sizes = item.category === 'Sneakers' ? ['EU 38', 'EU 39', 'EU 40', 'EU 41', 'EU 42'] : item.id === 'ridge-jacket' ? ['S', 'M', 'L', 'XL'] : ['One size'];
   const [view, setView] = useState(0);
@@ -69,10 +71,12 @@ export function ProductDetail({ item, favoriteAction }: { item: Product; favorit
         </>}
         <div className="variant-group"><h2>Quantity</h2><div className="quantity-control"><button type="button" onClick={() => setQuantity(quantity - 1)} disabled={quantity <= 1} aria-label="Decrease quantity"><Minus size={17} /></button><output aria-label="Quantity">{quantity}</output><button type="button" onClick={() => setQuantity(quantity + 1)} disabled={unavailable || quantity >= limit} aria-label="Increase quantity"><Plus size={17} /></button></div></div>
         <div className="detail-action-bar">
-          <button className="button primary" type="button" disabled={unavailable} onClick={() => setNotice('Cart preview only. No order was created.')}><ShoppingBag size={17} /> Add to cart</button>
+          <button className="button primary" type="button" disabled={unavailable || !cart.ready} onClick={() => setNotice(cart.add({
+            id: item.id, name: item.name, price: item.price, quantity, limit, option: item.option?.label ?? `${color} · ${size}`,
+          }))}><ShoppingBag size={17} /> Add to cart</button>
           {favoriteAction ?? <button className="button secondary" type="button" onClick={() => setNotice('Favorites preview only. Your saved products were not changed.')}><Heart size={17} /> Save to favorites</button>}
         </div>
-        {notice && <p className="detail-notice" role="status">{notice}</p>}
+        {notice && <p className="detail-notice" role="status">{notice} {notice === 'Added to your cart.' && <Link href="/cart">View cart</Link>}</p>}
         <fieldset className="product-addons"><legend><Camera size={18} /> Add-on services</legend>{services.slice(0, 3).map((service) => <label key={service.id}><input type="checkbox" name={service.id} /><span>{service.name}</span><strong>{money(service.price)}</strong></label>)}</fieldset>
         <div className="mini-shipping"><Truck size={20} /><div><strong>International shipping</strong><p>Estimated after the warehouse measures your parcel.</p></div><Link href="/shipping-estimator" className="text-link">Estimate shipping</Link></div>
       </div>

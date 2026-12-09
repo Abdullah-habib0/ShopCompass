@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { StoreShell } from './store-shell';
 import { DemoSessionProvider } from './demo-session';
+import { CartProvider } from './cart/cart-session';
 import './styles.css';
 
 export const metadata: Metadata = {
@@ -9,5 +10,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body><DemoSessionProvider><StoreShell>{children}</StoreShell></DemoSessionProvider></body></html>;
+  return <html lang="en"><body><DemoSessionProvider><CartProvider><StoreShell>{children}</StoreShell></CartProvider></DemoSessionProvider></body></html>;
 }

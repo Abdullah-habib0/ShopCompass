@@ -5,6 +5,8 @@ import { AccountNotice } from '../../demo-session';
 import { findCustomerOrder } from '../../../backend/orders';
 import { getOrderSession } from '../../../backend/supabase/server';
 import { getOrderTracking, usesDatabaseLogistics } from '../../../backend/shipping/service';
+import { getOrderFulfillment, getParcel } from '../../../backend/fulfillment/service';
+import { ParcelDetail } from './parcel-detail';
 
 export const metadata = { title: 'Order details' };
 
@@ -12,11 +14,17 @@ async function OrderContent({ reference, demo }: { reference: string; demo: bool
   const session = demo ? { mode: 'demo' } as const : await getOrderSession();
   if (session.mode === 'demo') return <OrderDetailView reference={reference} />;
   if (session.mode === 'guest') return <AccountNotice feature="orders" destination={`/orders/${encodeURIComponent(reference)}`} demo={false} />;
+  if (reference.toUpperCase().startsWith('SCP-')) {
+    const parcel = await getParcel(session.supabase, reference);
+    if (parcel) return <ParcelDetail parcel={parcel} />;
+  }
   const result = await findCustomerOrder(session.supabase, reference);
   if ('error' in result) return <section className="empty-state"><h1>Order details are unavailable</h1><p>Please try again in a moment.</p></section>;
   const logistics = usesDatabaseLogistics();
-  const events = logistics && result.order ? await getOrderTracking(session.supabase, result.order.reference) : undefined;
-  return <OrderDetail order={result.order} events={events} logistics={logistics} />;
+  if (!result.order) return <OrderDetail order={null} />;
+  const fulfillment = await getOrderFulfillment(session.supabase, result.order.reference);
+  const events = logistics || fulfillment?.canCheckIn || fulfillment?.parcel ? await getOrderTracking(session.supabase, result.order.reference) : undefined;
+  return <OrderDetail order={result.order} events={events} logistics={logistics} fulfillment={fulfillment} />;
 }
 
 export default async function OrderDetailPage({ params, searchParams }: { params: Promise<{ reference: string }>; searchParams: Promise<{ demo?: string }> }) {
