@@ -6,11 +6,17 @@ server.
 
 ## Configure
 
-Apply `supabase/migrations/20261209000600_assistant_conversations.sql` before
-running checkpoint setup. Provision a dedicated login role that inherits
+Apply these migrations in order before running checkpoint setup.
+
+1. `supabase/migrations/20261209000500_demo_order_fulfillment.sql` if it has not already been applied
+2. `supabase/migrations/20261209000600_assistant_conversations.sql`
+3. `supabase/migrations/20261209000700_assistant_proposals.sql`
+
+Provision a dedicated PostgreSQL login that inherits
 `shopcompass_assistant_runtime`. Use that login for checkpoint setup and service
 connections. The service needs a direct PostgreSQL connection or the Supabase
-session-mode pooler, with TLS server verification for hosted connections.
+session-mode pooler. Hosted connections must use `sslmode=verify-full` and a
+trusted PostgreSQL server certificate.
 
 Set these environment variables for the Python process.
 
@@ -36,4 +42,10 @@ In deployments where forwarding changes the request origin, set
 
 Run `uv run pytest` for controlled model tests. Set
 `ASSISTANT_TEST_DATABASE_URL` to an isolated database that has the assistant
-migration to include the FastAPI contract and PostgreSQL integration test.
+migration to include the FastAPI contract and PostgreSQL integration tests. These use a controlled
+model and a Supabase HTTP fixture.
+
+The model can propose orders and parcels. The storefront sends approval to the
+server through a separate confirmation endpoint. Conversations and pending
+actions can be deleted from the active chat. Hosting and automatic retention
+are still deployment choices.

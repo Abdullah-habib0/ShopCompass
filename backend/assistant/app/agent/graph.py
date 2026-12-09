@@ -12,6 +12,7 @@ from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.runtime import Runtime
 from pydantic import ValidationError
 
+from app.agent.approval import pause_proposal
 from app.agent.cart_pause import pause_cart
 from app.agent.intents import allows_write
 from app.clients.supabase import StoreUnavailable
@@ -42,11 +43,13 @@ class TurnContext:
     products: dict[str, dict] = field(default_factory=dict)
     cart: CartSnapshot | None = None
     cart_directive: dict | None = None
+    proposal: dict | None = None
 
 
 class AssistantState(MessagesState):
     pending_cart: dict | None
     cart_receipt: dict | None
+    pending_proposal: dict | None
 
 
 async def invoke_model(model, messages, context: TurnContext, schema_size: int):
@@ -93,6 +96,7 @@ def register_graph(model, tools, checkpointer):
     async def tools_node(state: MessagesState, runtime: Runtime[TurnContext]) -> dict:
         replies = []
         pending = None
+        approval = None
         context = runtime.context
         latest_user = next((msg.content for msg in reversed(state["messages"]) if isinstance(msg, HumanMessage)), "")
         for call in state["messages"][-1].tool_calls:
@@ -104,21 +108,31 @@ def register_graph(model, tools, checkpointer):
             message_id = "tool-" + call["id"]
             if context.cart_directive and pending is None:
                 pending = {"directive": context.cart_directive, "message_id": message_id, "tool_call_id": call["id"]}
+            if context.proposal and approval is None:
+                approval = {"proposal": context.proposal, "message_id": message_id, "tool_call_id": call["id"]}
             replies.append(ToolMessage(id=message_id, content=content, tool_call_id=call["id"]))
-        return {"messages": replies, "pending_cart": pending}
+        return {"messages": replies, "pending_cart": pending, "pending_proposal": approval}
 
     builder = StateGraph(AssistantState, context_schema=TurnContext)
     builder.add_node("model", model_node)
     builder.add_node("tools", tools_node)
     builder.add_node("cart", pause_cart)
+    builder.add_node("approval", pause_proposal)
     builder.add_edge(START, "model")
     builder.add_conditional_edges(
         "model", lambda state: "tools" if state["messages"][-1].tool_calls else END,
         {"tools": "tools", END: END},
     )
-    builder.add_conditional_edges("tools", lambda state: "cart" if state.get("pending_cart") else "model")
+    builder.add_conditional_edges("tools", next_tool_step)
     builder.add_edge("cart", END)
+    builder.add_edge("approval", END)
     return builder.compile(checkpointer=checkpointer)
+
+
+def next_tool_step(state: AssistantState) -> str:
+    if state.get("pending_cart"):
+        return "cart"
+    return "approval" if state.get("pending_proposal") else "model"
 
 
 async def run_tool(call: dict, tools: dict, context: TurnContext, latest_user: str) -> str:
@@ -130,6 +144,8 @@ async def run_tool(call: dict, tools: dict, context: TurnContext, latest_user: s
             return '{"error":"Tool unavailable."}'
         if not allows_write(name, latest_user):
             return '{"error":"This change needs a clear request from you."}'
+        if context.cart_directive or context.proposal:
+            return '{"error":"Wait for the current action before requesting another tool."}'
         tool = tools[name]
         args = dict(call["args"])
         if "customer_token" in tool.args_schema.model_fields:
@@ -143,6 +159,10 @@ async def run_tool(call: dict, tools: dict, context: TurnContext, latest_user: s
             context.cart_directive = directive
             outcome = "pending"
             return '{"status":"Pending storefront confirmation."}'
+        if proposal := result.get("proposal"):
+            context.proposal = proposal
+            outcome = "pending"
+            return '{"status":"Awaiting customer confirmation."}'
         content = json.dumps(result, ensure_ascii=False)
         if len(content.encode("utf-8")) > MAX_TOOL_RESULT_BYTES:
             return '{"error":"Use a narrower request."}'

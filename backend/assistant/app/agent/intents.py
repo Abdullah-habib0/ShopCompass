@@ -1,6 +1,8 @@
 from re import search
 
 WRITE_REQUESTS = {
+    "propose_order": r"\b(?:place|submit)\b.*\border\b|\b(?:buy|purchase|checkout|check out)\b",
+    "propose_parcel": r"\b(?:consolidate|pack)\b|\bcreate\b.*\bparcel\b",
     "add_to_cart": r"\badd\b.*\bcart\b|\bput\b.*\bcart\b",
     "remove_from_cart": r"\b(?:remove|delete|take)\b.*\bcart\b",
     "set_cart_quantity": r"\b(?:change|set|update|increase|decrease)\b.*\b(?:cart|quantity)\b",

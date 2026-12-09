@@ -8,7 +8,7 @@ import { isCartSnapshot } from '../lib/assistant-cart';
 const guestCookie = 'sc-assistant-guest';
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const maxBodyBytes = 12_000;
-type Operation = 'chat' | 'history' | 'delete' | 'cart-ack';
+type Operation = 'chat' | 'history' | 'delete' | 'cart-ack' | 'confirm';
 
 function error(status: number, detail: string) {
   return Response.json({ detail }, { status, headers: { 'Cache-Control': 'private, no-store' } });
@@ -80,7 +80,7 @@ export async function forwardAssistant(request: Request, operation: Operation) {
   try {
     const identity = await identityHeaders(request, bridgeKey);
     if (!identity) return error(401, 'Sign in again to continue.');
-    const suffix = operation === 'history' || operation === 'cart-ack' ? '/' + operation : '';
+    const suffix = operation === 'history' || operation === 'cart-ack' || operation === 'confirm' ? '/' + operation : '';
     const path = '/api/v1/chat' + suffix;
     const target = new URL(path, url);
     if (target.protocol !== 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(target.hostname)) {

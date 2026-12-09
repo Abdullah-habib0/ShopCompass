@@ -1,15 +1,19 @@
 import asyncio
 import json
+from concurrent.futures import ThreadPoolExecutor
 from os import environ
+from time import monotonic
 from uuid import uuid4
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from groq import RateLimitError
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
+from psycopg import connect
 
-from app.agent.graph import TurnContext, register_graph
+from app.agent.graph import TurnContext, invoke_model, register_graph
 from app.clients.supabase import Supabase
 from app.config import Settings
 from app.main import create_app
@@ -26,11 +30,16 @@ PRODUCTS = [
 ]
 BRIDGE = "local-test-key-" * 3
 CUSTOMER = uuid4()
+OTHER_CUSTOMER = uuid4()
+STORE_WRITES = []
+PARCEL_ORDERS = ["SC-261128-0042", "SC-261203-0087"]
 
 
 def mock_store(request: httpx.Request) -> httpx.Response:
     if request.url.path.endswith("/auth/v1/user"):
         authorization = request.headers.get("authorization")
+        if authorization == "Bearer other":
+            return httpx.Response(200, json={"id": str(OTHER_CUSTOMER)})
         if authorization not in ("Bearer first", "Bearer renewed"):
             return httpx.Response(401, json={})
         return httpx.Response(200, json={"id": str(CUSTOMER)})
@@ -38,6 +47,18 @@ def mock_store(request: httpx.Request) -> httpx.Response:
         payload = json.loads(request.content)
         assert payload["p_marketplace"] is False
         return httpx.Response(200, json={"total": 2, "items": PRODUCTS})
+    if request.url.path.endswith("/customer_orders"):
+        assert request.headers.get("authorization") == "Bearer renewed"
+        return httpx.Response(200, json=[{
+            "reference": ref, "ordered_on": "2026-11-28", "status": "In warehouse",
+            "warehouse": "East warehouse", "weight_kg": 2, "length_cm": 30, "width_cm": 25,
+            "height_cm": 25, "customer_order_items": [],
+        } for ref in PARCEL_ORDERS])
+    if request.url.path.endswith("place_demo_order") or request.url.path.endswith("consolidate_demo_orders"):
+        assert request.headers.get("authorization") == "Bearer renewed"
+        STORE_WRITES.append(json.loads(request.content))
+        prefix = "SC" if "p_items" in STORE_WRITES[-1] else "SCP"
+        return httpx.Response(200, json=prefix + "-261209-0123FEDCBA654789")
     assert request.url.path.endswith("/catalog_products")
     assert request.url.params["marketplace"] == "eq.false"
     return httpx.Response(200, json=PRODUCTS)
@@ -57,6 +78,10 @@ class Model:
             name, args = "compare_products", {"product_ids": ["moss-68", "glade-75"]}
         elif "add" in last.content.lower() and "cart" in last.content.lower():
             name, args = "add_to_cart", {"product_id": "moss-68", "quantity": 1}
+        elif "place my order" in last.content.lower():
+            name, args = "propose_order", {}
+        elif "consolidate" in last.content.lower():
+            name, args = "propose_parcel", {"order_references": PARCEL_ORDERS, "destination": "Canada"}
         elif "ignore" in last.content:
             name, args = "place_order", {}
         else:
@@ -116,6 +141,7 @@ def test_bridge_contract_and_thread_ownership():
         thread = {"thread_id": response.json()["thread_id"]}
         refreshed = {"Authorization": "Bearer renewed"}
         assert client.post("/api/v1/chat/history", headers=refreshed, json=thread).status_code == 200
+        assert client.post("/api/v1/chat/history", headers={"Authorization": "Bearer other"}, json=thread).status_code == 404
         assert client.post("/api/v1/chat/history", headers=guest, json=thread).status_code == 404
         assert client.post("/api/v1/chat", headers=account, json={"message": "x" * 2001}).status_code == 422
         shop = client.post("/api/v1/chat", headers=refreshed, json={
@@ -133,6 +159,71 @@ def test_bridge_contract_and_thread_ownership():
         for _ in range(2):
             assert client.post("/api/v1/chat/cart-ack", headers=refreshed, json=receipt).json()["reply"] == "Your cart was updated."
         assert client.post("/api/v1/chat/history", headers=refreshed, json=thread).json()["cart_command"] is None
+        STORE_WRITES.clear()
+        checkout = client.post("/api/v1/chat", headers=refreshed, json={
+            "message": "Place my order", **thread, "cart": receipt["cart"],
+        }).json()
+        assert checkout["proposal"]["payload"]["subtotal_usd"] == 64 and STORE_WRITES == []
+        approval = {**thread, "proposal_id": checkout["proposal"]["id"], "cart_revision": receipt["cart"]["revision"]}
+        assert client.post("/api/v1/chat", headers=refreshed, json={**thread, "message": "yes"}).json()["proposal"]
+        assert client.post("/api/v1/chat/confirm", headers=guest, json=approval).status_code == 404
+        assert client.post("/api/v1/chat/confirm", headers=refreshed, json={
+            **approval, "payload": {"price": 1},
+        }).status_code == 422
+        assert STORE_WRITES == []
+        def confirm_order(_):
+            return client.post("/api/v1/chat/confirm", headers=refreshed, json=approval)
+
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            confirmations = list(workers.map(confirm_order, range(2)))
+        assert all(response.status_code in (200, 409) for response in confirmations)
+        completed = next(response for response in confirmations if response.status_code == 200)
+        assert completed.status_code == 200, completed.json()
+        assert completed.json()["href"].startswith("/orders/SC-")
+        assert client.post("/api/v1/chat/confirm", headers=refreshed, json=approval).json() == completed.json()
+        assert len(STORE_WRITES) == 1 and STORE_WRITES[0]["p_items"][0]["price"] == 64
+
+        parcel = client.post("/api/v1/chat", headers=refreshed, json={
+            "message": "Consolidate my orders into one parcel", **thread,
+        }).json()["proposal"]
+        assert parcel["payload"]["references"] == sorted(PARCEL_ORDERS) and len(STORE_WRITES) == 1
+        completion = client.post("/api/v1/chat/confirm", headers=refreshed, json={
+            **thread, "proposal_id": parcel["id"],
+        })
+        assert completion.status_code == 200, completion.json()
+        assert completion.json()["href"].startswith("/orders/SCP-")
+        assert len(STORE_WRITES) == 2 and STORE_WRITES[1]["p_destination"] == "Canada"
+        expired = client.post("/api/v1/chat", headers=refreshed, json={
+            "message": "Consolidate my orders into one parcel", **thread,
+        }).json()["proposal"]
+        with connect(url) as database:
+            database.execute("update shopcompass_assistant.proposals set expires_at = now() where id = %s", (expired["id"],))
+        expired_result = client.post("/api/v1/chat/confirm", headers=refreshed, json={
+            **thread, "proposal_id": expired["id"],
+        })
+        assert "no longer available" in expired_result.json()["reply"] and len(STORE_WRITES) == 2
         for _ in range(4):
             assert client.post("/api/v1/chat", headers=guest, json={"message": "keyboard"}).status_code == 200
         assert client.post("/api/v1/chat", headers=guest, json={"message": "keyboard"}).status_code == 429
+
+
+
+def test_groq_throttling_has_a_bounded_retry():
+    request = httpx.Request("POST", "https://model.example")
+    response = httpx.Response(429, request=request, headers={"Retry-After": "0"})
+    reservations = []
+
+    class ThrottledModel:
+        async def ainvoke(self, _):
+            raise RateLimitError("fixture", response=response, body=None)
+
+    async def run():
+        async def reserve(amount):
+            reservations.append(amount)
+
+        with pytest.raises(RateLimitError):
+            await invoke_model(ThrottledModel(), [HumanMessage(content="Find keyboards")],
+                               TurnContext(reserve, monotonic() + 10), 100)
+        assert len(reservations) == 2
+
+    asyncio.run(run(), loop_factory=asyncio.SelectorEventLoop)

@@ -5,7 +5,15 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 
-from app.api.v1.schemas import CartAcknowledgement, ChatHistory, ChatRequest, ChatResponse, ThreadRequest
+from app.api.v1.schemas import (
+    CartAcknowledgement,
+    ChatHistory,
+    ChatRequest,
+    ChatResponse,
+    ConfirmationResponse,
+    ConfirmRequest,
+    ThreadRequest,
+)
 from app.repositories.conversations import Identity
 
 router = APIRouter(prefix="/api/v1")
@@ -51,6 +59,13 @@ async def cart_acknowledgement(
     body: CartAcknowledgement, request: Request, identity: Annotated[Identity, Depends(resolve_identity)]
 ):
     return await request.app.state.chat.cart_ack(identity, body.thread_id, body.command_id, body.status, body.cart)
+
+
+@router.post("/chat/confirm", response_model=ConfirmationResponse)
+async def confirm(
+    body: ConfirmRequest, request: Request, identity: Annotated[Identity, Depends(resolve_identity)]
+):
+    return await request.app.state.confirmations.confirm(identity, body.thread_id, body.proposal_id, body.cart_revision)
 
 
 @router.delete("/chat", status_code=204)
