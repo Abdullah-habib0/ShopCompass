@@ -1,6 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-import { supabaseConfig } from './config';
+import { supabaseConfig, supabaseSessionCookieOptions } from './config';
 
 export async function refreshSession(request: NextRequest) {
   const config = supabaseConfig();
@@ -8,6 +8,7 @@ export async function refreshSession(request: NextRequest) {
   if (!config) return response;
 
   const supabase = createServerClient(config.url, config.key, {
+    cookieOptions: supabaseSessionCookieOptions,
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll(changes, headers) {

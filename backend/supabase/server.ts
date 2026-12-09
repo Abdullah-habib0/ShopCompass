@@ -1,7 +1,7 @@
 import 'server-only';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
-import { supabaseConfig } from './config';
+import { supabaseConfig, supabaseSessionCookieOptions } from './config';
 
 export async function createCustomerClient() {
   const config = supabaseConfig();
@@ -9,6 +9,7 @@ export async function createCustomerClient() {
   const store = await cookies();
 
   return createServerClient(config.url, config.key, {
+    cookieOptions: supabaseSessionCookieOptions,
     cookies: {
       getAll: () => store.getAll(),
       setAll(changes) {
