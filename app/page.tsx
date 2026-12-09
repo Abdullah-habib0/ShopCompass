@@ -1,6 +1,9 @@
 import Link from 'next/link';
+import { connection } from 'next/server';
 import { ArrowRight, Camera, ClipboardCheck, Layers3, PackageCheck, ScanSearch, ShieldCheck, ShoppingBag, Truck } from 'lucide-react';
-import { categories, photo, trending } from '../lib/catalog';
+import { categories, photo } from '../lib/catalog';
+import { getCatalogTrending, usesDatabaseCatalog } from '../backend/catalog/service';
+import { CatalogUnavailable } from './catalog-unavailable';
 import { ProductCard } from './product-card';
 
 const steps = [
@@ -15,7 +18,9 @@ const services = [
   { title: 'Consolidation', description: 'Send purchases together in one parcel.', Icon: Layers3 },
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
+  if (usesDatabaseCatalog()) await connection();
+  const trending = await getCatalogTrending();
   return <div className="wrap home">
     <section className="hero">
       <div className="hero-copy">
@@ -37,7 +42,7 @@ export default function HomePage() {
     </section>
     <section className="home-section" aria-labelledby="trending-heading">
       <div className="section-heading"><h2 id="trending-heading">Trending products</h2><Link className="text-link" href="/search">Shop all <ArrowRight size={16} /></Link></div>
-      <div className="product-grid">{trending.map((item) => <ProductCard key={item.id} item={item} />)}</div>
+      {trending ? <div className="product-grid">{trending.map((item) => <ProductCard key={item.id} item={item} />)}</div> : <CatalogUnavailable />}
     </section>
     <section id="services" className="home-section service-strip" aria-labelledby="service-heading">
       <div className="section-heading"><h2 id="service-heading">Warehouse services</h2><Link className="text-link" href="/services">Explore services <ArrowRight size={16} /></Link></div>
