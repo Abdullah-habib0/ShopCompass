@@ -19,10 +19,12 @@ from app.repositories.conversations import Conversations, ThreadBusy, ThreadUnav
 from app.repositories.database import make_pool
 from app.repositories.favorites import FavoritesRepository
 from app.repositories.orders import OrdersRepository
+from app.services.cart import CartService
 from app.services.catalog import CatalogService
 from app.services.chat import ChatService
 from app.services.favorites import FavoritesService
 from app.services.orders import OrdersService
+from app.tools.cart import cart_tools
 from app.tools.catalog import catalog_tools
 from app.tools.favorites import favorite_tools
 from app.tools.orders import order_tools
@@ -65,7 +67,7 @@ def create_app(settings: Settings | None = None, *, model=None, http_transport=N
             catalog = CatalogService(CatalogRepository(store))
             orders = OrdersService(OrdersRepository(store))
             favorites = FavoritesService(FavoritesRepository(store), catalog)
-            tools = catalog_tools(catalog) + order_tools(orders) + favorite_tools(favorites)
+            tools = catalog_tools(catalog) + order_tools(orders) + favorite_tools(favorites) + cart_tools(CartService(catalog))
             graph = register_graph(groq, tools, AsyncPostgresSaver(pool))
             app.state.chat = ChatService(
                 graph, Conversations(locks, pool), deadline=config.turn_seconds, daily_tokens=config.daily_tokens,

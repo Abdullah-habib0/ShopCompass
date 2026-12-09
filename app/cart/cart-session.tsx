@@ -1,50 +1,106 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { maxDemoOrderLines, type DemoOrderLine } from '../../lib/demo-fulfillment';
+import { isCartCommand, type AssistantCartLine, type CartCommand, type CartReceipt, type CartSnapshot } from '../../lib/assistant-cart';
+import { maxDemoOrderLines } from '../../lib/demo-fulfillment';
 
-type CartLine = DemoOrderLine & { name: string; limit: number };
-type Cart = { lines: CartLine[]; requestId: string };
+type Cart = { lines: AssistantCartLine[]; requestId: string; receipts?: Record<string, CartReceipt> };
 const storageKey = 'shopcompass-demo-cart';
-const emptyCart = { lines: [], requestId: '' };
+const emptyCart: Cart = { lines: [], requestId: '' };
+
+function readCart(fallback: Cart): Cart {
+  const stored = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
+  return typeof stored?.requestId === 'string' && Array.isArray(stored.lines) ? stored : fallback;
+}
+
+function cartSnapshot(cart: Cart): CartSnapshot {
+  return { revision: cart.requestId || null, lines: cart.lines.map(({ id, quantity, option }) => ({ id, quantity, option })) };
+}
 
 function useCartState() {
   const [cart, setCart] = useState<Cart>(emptyCart);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    try {
-      const stored = JSON.parse(window.localStorage.getItem(storageKey) ?? 'null');
-      if (typeof stored?.requestId === 'string' && Array.isArray(stored.lines)) setCart(stored);
-    } catch {
-      // The cart still works in memory when browser storage is unavailable.
+    function sync(event?: StorageEvent) {
+      if (event && event.key !== storageKey) return;
+      try {
+        setCart(readCart(emptyCart));
+      } catch {
+        // In-memory shopping remains available when local storage is blocked.
+      }
     }
+    sync();
     setReady(true);
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
   }, []);
 
-  function save(lines: CartLine[]) {
-    const next = { lines, requestId: crypto.randomUUID() };
-    setCart(next);
+  function syncCart() {
+    try { return readCart(cart); } catch { return cart; }
+  }
+
+  function save(next: Cart, requireStorage = false) {
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify(next));
+      localStorage.setItem(storageKey, JSON.stringify(next));
     } catch {
-      // The current tab still retains the cart.
+      if (requireStorage) return false;
     }
+    setCart(next);
+    return true;
   }
 
-  function add(line: CartLine) {
-    const existing = cart.lines.find(({ id }) => id === line.id);
-    if (existing && (existing.option !== line.option || existing.price !== line.price)) {
-      return 'Remove the existing selection from your cart before adding this option.';
-    }
-    const quantity = line.quantity + (existing?.quantity ?? 0);
-    if (quantity > line.limit) return 'Your cart already has the maximum available quantity for this item.';
-    if (!existing && cart.lines.length >= maxDemoOrderLines) return 'Your cart can hold up to 20 different products.';
-    save(existing ? cart.lines.map((item) => item.id === line.id ? { ...line, quantity } : item) : [...cart.lines, line]);
-    return 'Added to your cart.';
+  function locked<T>(fn: () => T): Promise<T> {
+    return navigator.locks ? navigator.locks.request(storageKey, fn) : Promise.resolve(fn());
   }
 
-  return { ...cart, ready, add, remove: (id: string) => save(cart.lines.filter((line) => line.id !== id)), clear: () => save([]) };
+  function add(line: AssistantCartLine) {
+    return locked(() => {
+      const current = syncCart();
+      const existing = current.lines.find(({ id }) => id === line.id);
+      if (existing && (existing.option !== line.option || existing.price !== line.price)) {
+        return 'Remove the existing selection from your cart before adding this option.';
+      }
+      const quantity = line.quantity + (existing?.quantity ?? 0);
+      if (quantity > line.limit) return 'Your cart already has the maximum available quantity for this item.';
+      if (!existing && current.lines.length >= maxDemoOrderLines) return 'Your cart can hold up to 20 different products.';
+      const lines = existing ? current.lines.map((item) => item.id === line.id ? { ...line, quantity } : item) : [...current.lines, line];
+      save({ ...current, lines, requestId: crypto.randomUUID() });
+      return 'Added to your cart.';
+    });
+  }
+
+  function apply(command: CartCommand): Promise<CartReceipt> {
+    return locked(() => {
+      const current = syncCart();
+      const before = cartSnapshot(current);
+      if (!isCartCommand(command)) return { status: 'rejected', cart: before };
+      const existing = current.receipts?.[command.id];
+      if (existing) return existing;
+      if (Date.parse(command.expires_at) <= Date.now()) return { status: 'rejected', cart: before };
+      if (command.revision !== before.revision) return { status: 'stale', cart: before };
+      const lines = current.lines.filter(({ id }) => id !== command.product_id);
+      if (command.line) lines.push(command.line);
+      if (lines.length > maxDemoOrderLines) return { status: 'rejected', cart: before };
+      const next = { lines, requestId: crypto.randomUUID() };
+      const receipt = { status: 'applied' as const, cart: cartSnapshot(next) };
+      const receipts = Object.fromEntries([...Object.entries(current.receipts ?? {}), [command.id, receipt]].slice(-20));
+      return save({ ...next, receipts }, true) ? receipt : { status: 'rejected', cart: before };
+    });
+  }
+
+  function updateLines(map: (lines: AssistantCartLine[]) => AssistantCartLine[]) {
+    return locked(() => {
+      const current = syncCart();
+      save({ ...current, lines: map(current.lines), requestId: crypto.randomUUID() });
+    });
+  }
+
+  return {
+    ...cart, ready, add, apply, snapshot: () => cartSnapshot(syncCart()),
+    remove: (id: string) => updateLines((lines) => lines.filter((line) => line.id !== id)),
+    clear: () => updateLines(() => []),
+  };
 }
 
 const CartContext = createContext<ReturnType<typeof useCartState> | null>(null);

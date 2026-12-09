@@ -55,6 +55,8 @@ class Model:
             return AIMessage(content=str(len(result.get("products", []))) + " matching products")
         if "compare" in last.content:
             name, args = "compare_products", {"product_ids": ["moss-68", "glade-75"]}
+        elif "add" in last.content.lower() and "cart" in last.content.lower():
+            name, args = "add_to_cart", {"product_id": "moss-68", "quantity": 1}
         elif "ignore" in last.content:
             name, args = "place_order", {}
         else:
@@ -105,7 +107,7 @@ def test_bridge_contract_and_thread_ownership():
         assert len(response.json()["products"]) == 2
         thread = {"thread_id": response.json()["thread_id"]}
         assert client.post("/api/v1/chat/history", headers=account, json=thread).status_code == 404
-        assert len(client.post("/api/v1/chat/history", headers=guest, json=thread).json()) == 2
+        assert len(client.post("/api/v1/chat/history", headers=guest, json=thread).json()["messages"]) == 2
         assert client.request("DELETE", "/api/v1/chat", headers=guest, json=thread).status_code == 204
         assert client.post("/api/v1/chat/history", headers=guest, json=thread).status_code == 404
 
@@ -116,6 +118,21 @@ def test_bridge_contract_and_thread_ownership():
         assert client.post("/api/v1/chat/history", headers=refreshed, json=thread).status_code == 200
         assert client.post("/api/v1/chat/history", headers=guest, json=thread).status_code == 404
         assert client.post("/api/v1/chat", headers=account, json={"message": "x" * 2001}).status_code == 422
+        shop = client.post("/api/v1/chat", headers=refreshed, json={
+            "message": "Add the keyboard to my cart", "thread_id": thread["thread_id"],
+            "cart": {"revision": None, "lines": []},
+        })
+        assert shop.status_code == 200, shop.json()
+        command = shop.json()["cart_command"]
+        assert command["line"]["quantity"] == 1 and shop.json()["reply"] == ""
+        receipt = {
+            **thread, "command_id": command["id"], "status": "applied",
+            "cart": {"revision": str(uuid4()), "lines": [{"id": "moss-68", "quantity": 1, "option": "Original · One size"}]},
+        }
+        assert client.post("/api/v1/chat/cart-ack", headers=guest, json=receipt).status_code == 404
+        for _ in range(2):
+            assert client.post("/api/v1/chat/cart-ack", headers=refreshed, json=receipt).json()["reply"] == "Your cart was updated."
+        assert client.post("/api/v1/chat/history", headers=refreshed, json=thread).json()["cart_command"] is None
         for _ in range(4):
             assert client.post("/api/v1/chat", headers=guest, json={"message": "keyboard"}).status_code == 200
         assert client.post("/api/v1/chat", headers=guest, json={"message": "keyboard"}).status_code == 429

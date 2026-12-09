@@ -5,7 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 
-from app.api.v1.schemas import ChatRequest, ChatResponse, Message, ThreadRequest
+from app.api.v1.schemas import CartAcknowledgement, ChatHistory, ChatRequest, ChatResponse, ThreadRequest
 from app.repositories.conversations import Identity
 
 router = APIRouter(prefix="/api/v1")
@@ -36,14 +36,21 @@ async def resolve_identity(
 
 @router.post("/chat", response_model=ChatResponse)
 async def chat(body: ChatRequest, request: Request, identity: Annotated[Identity, Depends(resolve_identity)]):
-    return await request.app.state.chat.reply(identity, body.message, body.thread_id)
+    return await request.app.state.chat.reply(identity, body.message, body.thread_id, body.cart)
 
 
-@router.post("/chat/history", response_model=list[Message])
+@router.post("/chat/history", response_model=ChatHistory)
 async def history(
     body: ThreadRequest, request: Request, identity: Annotated[Identity, Depends(resolve_identity)]
 ):
     return await request.app.state.chat.history(identity, body.thread_id)
+
+
+@router.post("/chat/cart-ack", response_model=ChatResponse)
+async def cart_acknowledgement(
+    body: CartAcknowledgement, request: Request, identity: Annotated[Identity, Depends(resolve_identity)]
+):
+    return await request.app.state.chat.cart_ack(identity, body.thread_id, body.command_id, body.status, body.cart)
 
 
 @router.delete("/chat", status_code=204)

@@ -12,8 +12,10 @@ from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.runtime import Runtime
 from pydantic import ValidationError
 
+from app.agent.cart_pause import pause_cart
 from app.agent.intents import allows_write
 from app.clients.supabase import StoreUnavailable
+from app.services.cart import CartSnapshot
 
 logger = logging.getLogger("shopcompass.assistant")
 MAX_TOOL_CALLS = 6
@@ -38,6 +40,13 @@ class TurnContext:
     token: str | None = field(default=None, repr=False)
     tool_calls: int = 0
     products: dict[str, dict] = field(default_factory=dict)
+    cart: CartSnapshot | None = None
+    cart_directive: dict | None = None
+
+
+class AssistantState(MessagesState):
+    pending_cart: dict | None
+    cart_receipt: dict | None
 
 
 async def invoke_model(model, messages, context: TurnContext, schema_size: int):
@@ -83,6 +92,7 @@ def register_graph(model, tools, checkpointer):
 
     async def tools_node(state: MessagesState, runtime: Runtime[TurnContext]) -> dict:
         replies = []
+        pending = None
         context = runtime.context
         latest_user = next((msg.content for msg in reversed(state["messages"]) if isinstance(msg, HumanMessage)), "")
         for call in state["messages"][-1].tool_calls:
@@ -91,18 +101,23 @@ def register_graph(model, tools, checkpointer):
                 content = await run_tool(call, tools_by_name, context, str(latest_user))
             else:
                 content = '{"error":"Tool limit reached."}'
-            replies.append(ToolMessage(content=content, tool_call_id=call["id"]))
-        return {"messages": replies}
+            message_id = "tool-" + call["id"]
+            if context.cart_directive and pending is None:
+                pending = {"directive": context.cart_directive, "message_id": message_id, "tool_call_id": call["id"]}
+            replies.append(ToolMessage(id=message_id, content=content, tool_call_id=call["id"]))
+        return {"messages": replies, "pending_cart": pending}
 
-    builder = StateGraph(MessagesState, context_schema=TurnContext)
+    builder = StateGraph(AssistantState, context_schema=TurnContext)
     builder.add_node("model", model_node)
     builder.add_node("tools", tools_node)
+    builder.add_node("cart", pause_cart)
     builder.add_edge(START, "model")
     builder.add_conditional_edges(
         "model", lambda state: "tools" if state["messages"][-1].tool_calls else END,
         {"tools": "tools", END: END},
     )
-    builder.add_edge("tools", "model")
+    builder.add_conditional_edges("tools", lambda state: "cart" if state.get("pending_cart") else "model")
+    builder.add_edge("cart", END)
     return builder.compile(checkpointer=checkpointer)
 
 
@@ -119,7 +134,15 @@ async def run_tool(call: dict, tools: dict, context: TurnContext, latest_user: s
         args = dict(call["args"])
         if "customer_token" in tool.args_schema.model_fields:
             args["customer_token"] = context.token
+        if "cart_snapshot" in tool.args_schema.model_fields:
+            args["cart_snapshot"] = context.cart
         result = await tool.ainvoke(args)
+        if directive := result.get("cart_directive"):
+            if context.cart_directive:
+                return '{"error":"Only one cart change can be confirmed per turn."}'
+            context.cart_directive = directive
+            outcome = "pending"
+            return '{"status":"Pending storefront confirmation."}'
         content = json.dumps(result, ensure_ascii=False)
         if len(content.encode("utf-8")) > MAX_TOOL_RESULT_BYTES:
             return '{"error":"Use a narrower request."}'

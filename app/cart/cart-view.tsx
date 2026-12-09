@@ -23,7 +23,7 @@ export function CartView({ signedIn }: { signedIn: boolean }) {
           setError(result.error);
           return;
         }
-        cart.clear();
+        await cart.clear();
         router.push(`/orders/${result.reference}`);
       } catch {
         setError('The order could not be confirmed. Try again.');
