@@ -31,8 +31,8 @@ export function EstimatorForm({ orders, reference, hosted = false }: { orders: D
       setPending(true);
       try {
         const result = await estimateCustomerShipping(fields);
-        setQuote(result.quote);
-        setError(result.error ?? '');
+        if ('quote' in result) setQuote(result.quote);
+        else setError(result.error);
       } catch {
         setError('Shipping estimates are unavailable right now.');
       } finally {
