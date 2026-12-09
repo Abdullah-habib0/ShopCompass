@@ -1,14 +1,14 @@
 import type { DemoOrder } from '../../lib/orders';
 import { estimateShipping, isDestination, isEligible } from '../../lib/shipping';
+import { orderReferencePattern } from '../../lib/demo-fulfillment';
 
 const maxWarehouseItems = 20;
-const warehouseReference = /^SC-\d{6}-\d{4}$/i;
 
 /** Rejects a selection when any requested order falls outside the eligible, account-scoped list. */
 export function estimateForSelection(orders: readonly DemoOrder[], references: readonly unknown[], destination: unknown) {
   if (typeof destination !== 'string' || !isDestination(destination)) return { error: 'Select a destination country to get an estimate.' };
   if (!references.length || references.length > maxWarehouseItems ||
-      !references.every((id): id is string => typeof id === 'string' && warehouseReference.test(id))) {
+      !references.every((id): id is string => typeof id === 'string' && orderReferencePattern.test(id))) {
     return { error: 'Select between 1 and 20 eligible warehouse items.' };
   }
   const unique = new Set(references.map((id) => id.toUpperCase()));

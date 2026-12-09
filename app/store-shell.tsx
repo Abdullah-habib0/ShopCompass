@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useRef, useState } from 'react';
-import { ChevronDown, Compass, Globe2, Heart, Package, Search, ShoppingBag, UserRound, X } from 'lucide-react';
+import { Suspense, useEffect, useState } from 'react';
+import { ChevronDown, Compass, Globe2, Heart, Package, Search, ShoppingBag, UserRound } from 'lucide-react';
 import { categories, sources } from '../lib/catalog';
 import { AssistantDock } from './assistant/assistant-panel';
 
@@ -28,13 +28,10 @@ function SearchFromUrl() {
 
 export function StoreShell({ children }: { children: React.ReactNode }) {
   const [country, setCountry] = useState('United States');
-  const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     setCountry(window.localStorage.getItem('shopcompass-preview-country') || 'United States');
   }, []);
-
-  function closePanel() { dialogRef.current?.close(); }
 
   return <>
     <a className="skip" href="#main-content">Skip to content</a>
@@ -49,7 +46,7 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
       <div className="wrap main-bar">
         <Brand />
         <Suspense fallback={<SearchBar />}><SearchFromUrl /></Suspense>
-        <div className="header-actions"><Link href="/favorites" aria-label="Favorites"><Heart size={20} /><span>Favorites</span></Link><Link href="/orders" aria-label="Orders"><Package size={20} /><span>Orders</span></Link><button onClick={() => dialogRef.current?.showModal()} aria-label="Cart"><ShoppingBag size={20} /><span>Cart</span></button><Link href="/sign-in" aria-label="Account"><UserRound size={20} /><span>Account</span></Link></div>
+        <div className="header-actions"><Link href="/favorites" aria-label="Favorites"><Heart size={20} /><span>Favorites</span></Link><Link href="/orders" aria-label="Orders"><Package size={20} /><span>Orders</span></Link><Link href="/cart" aria-label="Cart"><ShoppingBag size={20} /><span>Cart</span></Link><Link href="/sign-in" aria-label="Account"><UserRound size={20} /><span>Account</span></Link></div>
       </div>
       <nav className="nav" aria-label="Product categories"><div className="wrap nav-inner">
         {categories.map((name) => <Link key={name} href={name === 'Services' ? '/services' : name === 'Shipping' ? '/shipping-estimator' : `/search?category=${name}`}>{name}</Link>)}
@@ -64,9 +61,5 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
       <div className="wrap footer-bottom" id="about"><span id="policies">All products and data are synthetic.</span><Link href="/design-system">Design System</Link></div>
     </footer>
     <AssistantDock />
-    <dialog ref={dialogRef} className="store-dialog" aria-labelledby="cart-title">
-      <div className="dialog-heading"><h2 id="cart-title">Cart</h2><button type="button" className="icon-button" onClick={closePanel} aria-label="Close cart"><X size={21} /></button></div>
-      <p>Checkout is unavailable in this demo storefront.</p>
-    </dialog>
   </>;
 }

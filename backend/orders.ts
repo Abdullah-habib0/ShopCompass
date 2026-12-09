@@ -1,9 +1,9 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { DemoOrder } from '../lib/orders';
+import { orderReferencePattern, parcelReferencePattern } from '../lib/demo-fulfillment';
 
 const orderColumns = 'reference, ordered_on, status, weight_kg, length_cm, width_cm, height_cm, warehouse, parcel_reference, destination, customer_order_items(product_id, quantity)';
-const validReference = /^SCP?-\d{6}-\d{4}$/i;
 
 type OrderRow = {
   reference: string;
@@ -39,7 +39,7 @@ export async function listCustomerOrders(client: SupabaseClient) {
 }
 
 export async function findCustomerOrder(client: SupabaseClient, reference: string) {
-  if (!validReference.test(reference)) return { order: null };
+  if (!orderReferencePattern.test(reference) && !parcelReferencePattern.test(reference)) return { order: null };
   const lookup = reference.toUpperCase();
   const { data, error } = await client.from('customer_orders').select(orderColumns)
     .eq(lookup.startsWith('SCP-') ? 'parcel_reference' : 'reference', lookup).maybeSingle()
