@@ -16,6 +16,11 @@ class Settings(BaseModel):
     daily_tokens: Annotated[int, Field(ge=8000)] = 500_000
 
 
+def assistant_docs_enabled() -> bool:
+    """Return whether the FastAPI Swagger UI was explicitly enabled."""
+    return environ.get("ASSISTANT_ENABLE_DOCS") == "1"
+
+
 def load_settings() -> Settings:
     try:
         settings = Settings(

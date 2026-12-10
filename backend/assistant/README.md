@@ -27,6 +27,9 @@ Set these environment variables for the Python process.
 - `SHOPCOMPASS_ASSISTANT_BRIDGE_KEY` with a random value of at least 32 characters
 - Optional `ASSISTANT_GROQ_MODEL` and `ASSISTANT_DAILY_TOKENS`
 
+For local Swagger UI, add `ASSISTANT_ENABLE_DOCS=1` to `.env.local`, restart
+FastAPI, and open [localhost:8001/docs](http://localhost:8001/docs).
+
 From this folder, run:
 
 ```sh

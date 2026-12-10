@@ -13,7 +13,7 @@ from psycopg_pool import PoolTimeout
 from app.agent.graph import BudgetExceeded, register_graph
 from app.api.v1.routes import router
 from app.clients.supabase import SessionInvalid, StoreUnavailable, Supabase
-from app.config import Settings, load_settings
+from app.config import Settings, assistant_docs_enabled, load_settings
 from app.repositories.catalog import CatalogRepository
 from app.repositories.conversations import Conversations, ThreadBusy, ThreadUnavailable
 from app.repositories.database import make_pool
@@ -85,7 +85,8 @@ def create_app(settings: Settings | None = None, *, model=None, http_transport=N
             app.state.confirmations = ConfirmationService(graph, conversations, proposals, fulfillment)
             yield
 
-    app = FastAPI(title="ShopCompass Assistant", lifespan=lifespan, docs_url=None, redoc_url=None)
+    docs_url = "/docs" if assistant_docs_enabled() else None
+    app = FastAPI(title="ShopCompass Assistant", lifespan=lifespan, docs_url=docs_url, redoc_url=None)
     app.include_router(router)
     for kind in ERRORS:
         app.add_exception_handler(kind, safe_error)
