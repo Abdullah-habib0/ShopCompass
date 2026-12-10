@@ -14,19 +14,19 @@ def order_tools(service: OrdersService) -> list:
     async def list_orders(
         count: Annotated[int, Field(ge=1, le=8)] = 5, customer_token: CustomerToken = None
     ) -> dict:
-        """List the signed-in customer's recent ShopCompass orders."""
+        """List recent orders with purchased product names, quantities, status, and references."""
         return await service.list(customer_token, count) if customer_token else SIGN_IN
 
     @tool
     async def get_order(order_reference: OrderReference, customer_token: CustomerToken = None) -> dict:
-        """Read the signed-in customer's order and its purchased items by its exact order reference."""
+        """Look up an order by reference and show the purchased product names and quantities."""
         return await service.details(customer_token, order_reference) if customer_token else SIGN_IN
 
     @tool
     async def list_warehouse_orders(
         count: Annotated[int, Field(ge=1, le=8)] = 5, customer_token: CustomerToken = None
     ) -> dict:
-        """List the signed-in customer's orders ready in the warehouse."""
+        """List the signed-in customer's orders ready in the warehouse, including their product names."""
         return await service.list(customer_token, count, warehouse=True) if customer_token else SIGN_IN
 
     @tool

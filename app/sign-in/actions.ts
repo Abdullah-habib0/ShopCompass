@@ -1,8 +1,17 @@
 'use server';
 
+import { randomUUID } from 'node:crypto';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { assistantSessionCookie } from '../../lib/assistant-session';
 import { safeCustomerDestination } from '../../backend/supabase/navigation';
 import { createCustomerClient } from '../../backend/supabase/server';
+
+async function markAssistantSessionChange() {
+  (await cookies()).set(assistantSessionCookie, randomUUID(), {
+    path: '/', sameSite: 'lax', secure: process.env.NODE_ENV === 'production',
+  });
+}
 
 export async function signInCustomer(_: string, form: FormData): Promise<string> {
   const email = form.get('email');
@@ -18,11 +27,13 @@ export async function signInCustomer(_: string, form: FormData): Promise<string>
     if (error.status && error.status >= 500) return 'Sign-in is unavailable right now. Try again in a moment.';
     return 'Sign-in failed. Check your email and password.';
   }
+  await markAssistantSessionChange();
   redirect(safeCustomerDestination(form.get('next')));
 }
 
 export async function signOutCustomer() {
   const client = await createCustomerClient();
   await client?.auth.signOut({ scope: 'local' });
+  await markAssistantSessionChange();
   redirect('/sign-in');
 }

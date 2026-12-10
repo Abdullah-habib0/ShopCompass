@@ -11,6 +11,7 @@ import { useDemoSession, type DemoRole } from '../demo-session';
 import { OrderStatus, TrackingTimeline } from '../order-ui';
 import { StockChip } from '../product-card';
 import { LiveConversation } from './live-conversation';
+import { assistantSessionVersion } from '../../lib/assistant-session';
 
 type Turn = { question: string; time: string; answer?: AssistantAnswer };
 type Scenario = { prompt: string; expired?: boolean; delay?: number };
@@ -128,21 +129,35 @@ export function AssistantDock({ live }: { live: boolean }) {
   const { role, expired } = useDemoSession();
   const dialog = useRef<HTMLDialogElement>(null);
   const [isOpen, setOpen] = useState(false);
+  const [sessionVersion, setSessionVersion] = useState<string | null>(null);
+
+  function syncSession() {
+    if (live) setSessionVersion(assistantSessionVersion());
+  }
+
   function open() {
     if (dialog.current && !dialog.current.open) {
+      syncSession();
       setOpen(true);
       dialog.current.showModal();
     }
   }
   function close() { dialog.current?.close(); }
   useEffect(() => {
+    syncSession();
+    window.addEventListener('focus', syncSession);
     window.addEventListener('shopcompass:chat', open);
-    return () => window.removeEventListener('shopcompass:chat', open);
-  }, []);
+    return () => {
+      window.removeEventListener('focus', syncSession);
+      window.removeEventListener('shopcompass:chat', open);
+    };
+  }, [live]);
   return <>
     <button type="button" className="chat-button" aria-label="Open shopping assistant" onClick={open}><Compass size={22} /><span>Ask ShopCompass</span></button>
     <dialog ref={dialog} className="assistant-dialog" aria-label="ShopCompass Assistant" onClose={() => setOpen(false)}>
-      {live ? isOpen && <LiveConversation onClose={close} /> : <Conversation key={`${role}:${expired}`} role={role} expired={expired} onClose={close} />}
+      {live
+        ? sessionVersion !== null && <LiveConversation key={sessionVersion} isOpen={isOpen} onClose={close} />
+        : <Conversation key={`${role}:${expired}`} role={role} expired={expired} onClose={close} />}
     </dialog>
   </>;
 }

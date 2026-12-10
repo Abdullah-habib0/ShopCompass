@@ -4,7 +4,9 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi.responses import StreamingResponse
 
+from app.api.v1.chat_stream import STREAM_MEDIA_TYPE, stream_chat
 from app.api.v1.schemas import (
     CartAcknowledgement,
     ChatHistory,
@@ -44,7 +46,13 @@ async def resolve_identity(
 
 @router.post("/chat", response_model=ChatResponse)
 async def chat(body: ChatRequest, request: Request, identity: Annotated[Identity, Depends(resolve_identity)]):
-    return await request.app.state.chat.reply(identity, body.message, body.thread_id, body.cart)
+    service = request.app.state.chat
+    if request.headers.get("accept") == STREAM_MEDIA_TYPE:
+        return StreamingResponse(
+            stream_chat(service, identity, body), media_type=STREAM_MEDIA_TYPE,
+            headers={"Cache-Control": "private, no-store, no-transform"},
+        )
+    return await service.reply(identity, body.message, body.thread_id, body.cart)
 
 
 @router.post("/chat/history", response_model=ChatHistory)

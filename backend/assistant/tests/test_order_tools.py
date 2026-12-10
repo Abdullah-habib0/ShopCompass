@@ -8,7 +8,9 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from app.agent.graph import TurnContext, register_graph
 from app.clients.supabase import Supabase
+from app.repositories.catalog import CatalogRepository
 from app.repositories.orders import OrdersRepository
+from app.services.catalog import CatalogService
 from app.services.orders import OrdersService
 from app.tools.orders import order_tools
 
@@ -45,7 +47,8 @@ def test_private_calls_use_runtime_identity_and_storefront_quote():
 
     async def run():
         async with httpx.AsyncClient(transport=httpx.MockTransport(auth_store)) as http:
-            service = OrdersService(OrdersRepository(Supabase(http, "https://store.example", "key")))
+            store = Supabase(http, "https://store.example", "key")
+            service = OrdersService(OrdersRepository(store), CatalogService(CatalogRepository(store)))
             graph = register_graph(QuoteModel(), order_tools(service), InMemorySaver())
 
             async def reserve(_):
@@ -65,5 +68,46 @@ def test_private_calls_use_runtime_identity_and_storefront_quote():
             assert seen == ["Bearer valid-session"]
             result = await service.estimate("valid-session", [REFERENCE, REFERENCE], "Canada")
             assert "once" in result["error"]
+
+    asyncio.run(run(), loop_factory=asyncio.SelectorEventLoop)
+
+
+def test_order_tools_include_product_names_and_keep_missing_names_explicit():
+    calls = []
+    lines = [
+        {"product_id": "moss-68", "quantity": 2},
+        {"product_id": "retired-listing", "quantity": 1},
+    ]
+
+    def store_data(request):
+        resource = request.url.path.rsplit("/", 1)[-1]
+        calls.append(resource)
+        if resource == "customer_orders":
+            assert request.headers["authorization"] == "Bearer valid-session"
+            rows = [{**ORDER, "customer_order_items": lines}]
+            if "reference" not in request.url.params:
+                rows.append({**ORDER, "reference": "SC-261129-0043"})
+            return httpx.Response(200, json=rows)
+        assert resource == "catalog_products"
+        assert request.url.params["select"] == "id,name"
+        assert request.url.params["id"] == "in.(moss-68,retired-listing)"
+        return httpx.Response(200, json=[{"id": "moss-68", "name": "Moss 68 Wireless Mechanical Keyboard"}])
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(store_data)) as http:
+            store = Supabase(http, "https://store.example", "key")
+            service = OrdersService(OrdersRepository(store), CatalogService(CatalogRepository(store)))
+            tools = {tool.name: tool for tool in order_tools(service)}
+            orders = await tools["list_orders"].ainvoke({"customer_token": "valid-session"})
+            assert calls == ["customer_orders", "catalog_products"]
+            first, second = orders["orders"]
+            assert first["items"][0]["name"] == "Moss 68 Wireless Mechanical Keyboard"
+            assert first["items"][0]["quantity"] == 2
+            assert first["items"][1]["name"] is None
+            assert second["items"][0]["name"] == first["items"][0]["name"]
+            assert first["reference"] == REFERENCE
+            details = await tools["get_order"].ainvoke({"order_reference": REFERENCE, "customer_token": "valid-session"})
+            assert details["items"][0] == {**first["items"][0], "product_id": "moss-68"}
+            assert details["items"][1]["name"] is None
 
     asyncio.run(run(), loop_factory=asyncio.SelectorEventLoop)

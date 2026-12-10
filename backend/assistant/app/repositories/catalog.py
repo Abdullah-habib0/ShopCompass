@@ -1,6 +1,7 @@
 from app.clients.supabase import Supabase
 
 PRODUCT_COLUMNS = "id,name,category,price,stock,rating,sold,image,option_label"
+NAME_LOOKUP_BATCH_SIZE = 20
 
 
 class CatalogRepository:
@@ -16,3 +17,13 @@ class CatalogRepository:
             "id": "in.(" + ",".join(ids) + ")",
             "marketplace": "eq.false",
         })
+
+    async def names(self, ids: list[str]) -> list:
+        """Read names for saved order lines by exact catalog ID."""
+        rows = []
+        for start in range(0, len(ids), NAME_LOOKUP_BATCH_SIZE):
+            batch = ids[start:start + NAME_LOOKUP_BATCH_SIZE]
+            rows.extend(await self.store.query("catalog_products", {
+                "select": "id,name", "id": "in.(" + ",".join(batch) + ")",
+            }))
+        return rows
