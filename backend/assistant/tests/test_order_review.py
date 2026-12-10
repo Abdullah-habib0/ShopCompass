@@ -1,0 +1,118 @@
+import asyncio
+from contextlib import asynccontextmanager
+from uuid import UUID, uuid4
+
+import pytest
+from langchain_core.messages import AIMessage
+from langgraph.checkpoint.memory import InMemorySaver
+
+from app.agent.graph import register_graph
+from app.repositories.conversations import Identity, ThreadUnavailable
+from app.services.cart import CartLine, CartService, CartSnapshot
+from app.services.chat import ChatService
+from app.services.confirmation import ConfirmationService
+from app.services.fulfillment import FulfillmentService
+from app.services.order_review import OrderReview
+from app.tools.fulfillment import fulfillment_tools
+
+
+class Catalog:
+    async def details(self, _ids):
+        return {"products": [{
+            "id": "pavement-skate-low", "name": "Pavement Skate Low · Black and White",
+            "category": "Sneakers", "option_label": None, "stock": "In stock", "price": 49,
+        }]}
+
+
+class Model:
+    def bind_tools(self, _tools):
+        return self
+
+    async def ainvoke(self, messages):
+        assert messages[-1].content == "Place my order"
+        return AIMessage(content="", tool_calls=[{"name": "propose_order", "args": {}, "id": "checkout"}])
+
+
+class Conversations:
+    async def consume(self, *_args):
+        return None
+
+    @asynccontextmanager
+    async def claim(self, *_args, **_kwargs):
+        yield
+
+
+class Proposals:
+    def __init__(self):
+        self.records = {}
+
+    async def record(self, thread, customer, proposal):
+        self.records.setdefault((thread, customer, UUID(proposal["id"])), {
+            **proposal, "state": "pending", "result": None,
+        })
+
+    async def get(self, thread, customer, proposal):
+        return self.records.get((thread, customer, proposal))
+
+    async def claim(self, thread, customer, proposal):
+        record = self.records[(thread, customer, proposal)]
+        assert record["state"] == "pending"
+        record["state"] = "executing"
+        return True
+
+    async def finish(self, thread, customer, proposal, result):
+        self.records[(thread, customer, proposal)].update(state="finished", result=result)
+
+
+class Orders:
+    def __init__(self):
+        self.placed = []
+
+    async def place(self, token, _idempotency_key, items):
+        assert token == "customer-token"
+        self.placed.append(items)
+        return "SC-261210-0123"
+
+
+def test_order_quantity_edit_requires_a_new_confirmation():
+    async def run():
+        catalog, conversations, proposals, orders = Catalog(), Conversations(), Proposals(), Orders()
+        fulfillment = FulfillmentService(orders, catalog, None)
+        graph = register_graph(Model(), fulfillment_tools(fulfillment), InMemorySaver())
+        chat = ChatService(graph, conversations, proposals, deadline=10, daily_tokens=100000,
+                           order_review=OrderReview(CartService(catalog), fulfillment))
+        confirmation = ConfirmationService(graph, conversations, proposals, fulfillment)
+        identity = Identity("customer", uuid4(), "customer-token")
+        line = CartLine(id="pavement-skate-low", quantity=1, option="Black and White · EU 38")
+        cart = CartSnapshot(revision=uuid4(), lines=[line])
+        first = await chat.reply(identity, "Place my order", None, cart)
+        thread, previous = first["thread_id"], UUID(first["proposal"]["id"])
+        assert first["proposal"]["payload"]["subtotal_usd"] == 49
+        reminder = await chat.reply(identity, "yes", thread, cart)
+        assert "Confirm order" in reminder["reply"] and orders.placed == []
+        invalid = await chat.reply(identity, "Make the quantity 11", thread, cart)
+        assert "between 1 and 10" in invalid["reply"] and invalid["proposal"]["id"] == str(previous)
+
+        revised = await chat.reply(identity, "Make the quantity 2", thread, cart)
+        command = revised["cart_command"]
+        assert command["operation"] == "set_quantity" and command["line"]["quantity"] == 2
+        assert command["line"]["option"] == line.option
+        assert (await chat.history(identity, thread))["cart_command"] == command
+        with pytest.raises(ThreadUnavailable):
+            await confirmation.confirm(identity, thread, previous, cart.revision)
+
+        changed = CartSnapshot(revision=uuid4(), lines=[line.model_copy(update={"quantity": 2})])
+        command_id = UUID(command["id"])
+        updated = await chat.cart_ack(identity, thread, command_id, "applied", changed)
+        assert updated["proposal"]["payload"]["subtotal_usd"] == 98
+        assert updated["proposal"]["payload"]["items"][0]["quantity"] == 2
+        replacement = UUID(updated["proposal"]["id"])
+        assert replacement != previous and orders.placed == []
+        assert await chat.cart_ack(identity, thread, command_id, "applied", changed) == updated
+        assert (await chat.history(identity, thread))["proposal"] == updated["proposal"]
+        result = await confirmation.confirm(identity, thread, replacement, changed.revision)
+        assert result["reference"] == "SC-261210-0123"
+        assert len(orders.placed) == 1 and orders.placed[0][0]["quantity"] == 2
+        assert "proposal" not in await chat.cart_ack(identity, thread, command_id, "applied", changed)
+
+    asyncio.run(run())

@@ -21,8 +21,9 @@ def proposal_expired(proposal: dict) -> bool:
 def pause_proposal(state: dict) -> dict:
     pending = state["pending_proposal"]
     result = interrupt(public_proposal(pending["proposal"]))
-    return {"pending_proposal": None, "messages": [
-        ToolMessage(id=pending["message_id"], tool_call_id=pending["tool_call_id"],
-                    content=json.dumps({"status": "finished", "message": result["reply"]})),
-        AIMessage(content=result["reply"]),
-    ]}
+    messages = []
+    if "message_id" in pending:
+        messages.append(ToolMessage(id=pending["message_id"], tool_call_id=pending["tool_call_id"],
+                                    content=json.dumps({"status": "finished", "message": result["reply"]})))
+    messages.append(AIMessage(content=result["reply"]))
+    return {"pending_proposal": None, "messages": messages}

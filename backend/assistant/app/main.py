@@ -24,6 +24,7 @@ from app.services.chat import ChatService
 from app.services.confirmation import ConfirmationService
 from app.services.favorites import FavoritesService
 from app.services.fulfillment import FulfillmentService
+from app.services.order_review import OrderReview
 from app.services.orders import OrdersService
 from app.tools.cart import cart_tools
 from app.tools.catalog import catalog_tools
@@ -53,14 +54,16 @@ def create_app(settings: Settings | None = None, *, model=None, http_transport=N
             orders = OrdersService(OrdersRepository(store), catalog)
             favorites = FavoritesService(FavoritesRepository(store), catalog)
             fulfillment = FulfillmentService(FulfillmentRepository(store), catalog, orders)
+            cart = CartService(catalog)
             tools = (
                 catalog_tools(catalog) + order_tools(orders) + favorite_tools(favorites)
-                + cart_tools(CartService(catalog)) + fulfillment_tools(fulfillment)
+                + cart_tools(cart) + fulfillment_tools(fulfillment)
             )
             graph = register_graph(groq, tools, AsyncPostgresSaver(pool))
             conversations, proposals = Conversations(locks, pool), Proposals(pool)
             app.state.chat = ChatService(
                 graph, conversations, proposals, deadline=config.turn_seconds, daily_tokens=config.daily_tokens,
+                order_review=OrderReview(cart, fulfillment),
             )
             app.state.confirmations = ConfirmationService(graph, conversations, proposals, fulfillment)
             yield

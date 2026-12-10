@@ -15,6 +15,7 @@ from app.repositories.proposals import Proposals
 from app.services.cart import CartSnapshot
 from app.services.chat_presentation import chat_messages, latest_answer
 from app.services.chat_stream import graph_events
+from app.services.order_review import OrderReview
 
 
 class UsageLimitExceeded(Exception):
@@ -26,9 +27,13 @@ class UsageLimitExceeded(Exception):
 
 
 class ChatService:
-    def __init__(self, graph, conversations: Conversations, proposals: Proposals, *, deadline: int, daily_tokens: int):
+    def __init__(
+        self, graph, conversations: Conversations, proposals: Proposals,
+        *, deadline: int, daily_tokens: int, order_review: OrderReview | None = None,
+    ):
         self.graph, self.conversations, self.proposals = graph, conversations, proposals
         self.deadline, self.daily_tokens = deadline, daily_tokens
+        self.order_review = order_review
 
     def config(self, thread: UUID) -> dict:
         return {"configurable": {"thread_id": str(thread)}, "recursion_limit": 18}
@@ -69,8 +74,10 @@ class ChatService:
                     state = await self.graph.aget_state(config)
                     proposal = current_proposal(state.values)
                     if proposal and not await self.expire_proposal(identity, thread, proposal, config):
-                        yield finished(thread, "", proposal=public_proposal(proposal))
-                        return
+                        response = await self.review_pending(proposal, config, context, identity, message)
+                        if response:
+                            yield response
+                            return
                     if pending := current_cart(state.values):
                         if not cart_expired(pending):
                             yield finished(thread_id, "", cart_command=pending)
@@ -110,6 +117,34 @@ class ChatService:
         await self.graph.ainvoke(Command(resume={"reply": "This confirmation expired. Ask me to prepare it again."}), config)
         return True
 
+    async def review_pending(
+        self, proposal: dict, config: dict, context: TurnContext, identity: Identity, message: str,
+    ) -> dict | None:
+        thread = UUID(config["configurable"]["thread_id"])
+        label = "order" if proposal["kind"] == "order" else "parcel"
+        public = public_proposal(proposal)
+        if not self.order_review or label == "parcel":
+            return finished(thread, f"Select **Confirm {label}** when you’re ready.", proposal=public)
+        cart = context.cart
+        changed = cart is not None and str(cart.revision) != proposal["payload"]["cart_revision"]
+        edit = None if changed else await self.order_review.quantity_change(proposal, message, cart)
+        if not changed and edit is None:
+            return finished(thread, "Select **Confirm order** when you’re ready, or tell me the new quantity.", proposal=public)
+        if edit and "error" in edit:
+            return finished(thread, edit["error"], proposal=public)
+        record = await self.proposals.get(thread, identity.identifier, UUID(proposal["id"]))
+        if not record or record["state"] != "pending":
+            return finished(thread, "Select **Confirm order** to check its result before making changes.", proposal=public)
+        await self.graph.ainvoke(Command(resume={"reply": "I closed the previous order review."}), config)
+        if edit is None:
+            return None
+        directive = edit["cart_directive"]
+        await self.graph.ainvoke({
+            "messages": [HumanMessage(content=message)],
+            "pending_cart": {"directive": directive, "review_order": True},
+        }, config, context=context)
+        return finished(thread, "", cart_command=directive)
+
     async def history(self, identity: Identity, thread: UUID) -> dict:
         async with self.conversations.claim(thread, identity):
             state = await self.graph.aget_state(self.config(thread))
@@ -127,7 +162,7 @@ class ChatService:
             state = await self.graph.aget_state(config)
             receipt = state.values.get("cart_receipt")
             if receipt and receipt["id"] == str(command):
-                return {"thread_id": thread, "reply": receipt["reply"]}
+                return await self.cart_ack_result(thread, identity, state.values)
             pending = current_cart(state.values)
             if not pending or pending["id"] != str(command):
                 raise ThreadUnavailable()
@@ -135,9 +170,25 @@ class ChatService:
                 status = "expired"
             if status == "applied" and not matches_change(pending, cart):
                 status = "rejected"
+            resume = {"status": status}
+            if status == "applied" and state.values["pending_cart"].get("review_order") and self.order_review:
+                review = await self.order_review.refresh(cart)
+                if proposal := review.get("proposal"):
+                    resume.update(proposal=proposal, reply="I updated the quantity. Review the new order below.")
+                else:
+                    resume["reply"] = f"Your cart was updated. {review['error']}"
             context = TurnContext(self.reserve, monotonic() + self.deadline, identity.token, cart=cart)
-            result = await self.graph.ainvoke(Command(resume={"status": status}), config, context=context)
-            return {"thread_id": thread, "reply": result["cart_receipt"]["reply"]}
+            result = await self.graph.ainvoke(Command(resume=resume), config, context=context)
+            return await self.cart_ack_result(thread, identity, result)
+
+    async def cart_ack_result(self, thread: UUID, identity: Identity, state: dict) -> dict:
+        receipt = state["cart_receipt"]
+        result = {"thread_id": thread, "reply": receipt["reply"]}
+        proposal = current_proposal(state)
+        if proposal and proposal["id"] == receipt.get("proposal_id"):
+            await self.proposals.record(thread, identity.identifier, proposal)
+            result["proposal"] = public_proposal(proposal)
+        return result
 
     async def delete(self, identity: Identity, thread: UUID) -> None:
         async with self.conversations.claim(thread, identity) as connection:
