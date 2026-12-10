@@ -12,7 +12,7 @@ export function ProductCard({ item, favoriteAction = <FavoriteButton />, extra }
   const href = `/products/${item.id}`;
   return <article className="product-card">
     <div className="product-image">
-      <Link href={href} tabIndex={-1} aria-hidden="true"><img loading="lazy" src={photo(item.image)} alt="" width={384} height={384} /></Link>
+      <img loading="lazy" src={photo(item.image)} alt="" width={384} height={384} />
       {favoriteAction}
       {item.original && <span className="sale-badge">−{Math.round((1 - item.price / item.original) * 100)}%</span>}
     </div>

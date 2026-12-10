@@ -49,9 +49,9 @@ export default async function HomePage() {
       <div className="service-grid">{services.map(({ title, description, Icon }) => <div className="service" key={title}><Icon size={23} /><div><h3>{title}</h3><p>{description}</p></div></div>)}</div>
     </section>
     <section id="shipping" className="home-section shipping-teaser" aria-labelledby="shipping-heading">
-      <span className="step-icon"><Truck size={24} /></span>
+      <span className="shipping-teaser-icon"><Truck size={24} aria-hidden="true" /></span>
       <div><h2 id="shipping-heading">Estimate your shipping</h2><p>International shipping depends on the destination and the weight and dimensions of your parcel. Product prices are shown separately in USD.</p></div>
-      <Link href="/shipping-estimator" className="button secondary">Get a shipping estimate</Link>
+      <Link href="/shipping-estimator" className="button">Get a shipping estimate <ArrowRight size={16} aria-hidden="true" /></Link>
     </section>
   </div>;
 }
