@@ -4,25 +4,17 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Camera, Check, Copy, Heart, Minus, Plus, ShoppingBag, Star, Truck } from 'lucide-react';
 import { money, photo, soldCount, type Product } from '../../../lib/catalog';
+import { productColors, swatch } from '../../../lib/product-colors';
 import { services } from '../../../lib/services';
 import { StockChip } from '../../product-card';
 import { useCart } from '../../cart/cart-session';
 
 const tabs = ['Description', 'Specs', 'Policies'] as const;
 const gallery = ['Full product', 'Close-up', 'Detail crop'] as const;
-const colorsByCategory = {
-  Fashion: ['Sand', 'Olive', 'Charcoal'],
-  Sneakers: ['Ivory', 'Sand', 'Charcoal'],
-  Electronics: ['Original', 'Graphite', 'Blush'],
-  Home: ['Oat', 'Sage', 'Charcoal'],
-  Beauty: ['Amber'],
-  Collectibles: ['Cream', 'Sand'],
-};
-const swatches = { Original: '#899572', Sand: '#c2ad8f', Olive: '#697357', Charcoal: '#3d403d', Ivory: '#eee7d7', Graphite: '#505254', Blush: '#dca8ac', Oat: '#ddd1bc', Sage: '#93a08b', Amber: '#a36228', Cream: '#e5d9c1' };
 
 export function ProductDetail({ item, favoriteAction }: { item: Product; favoriteAction?: React.ReactNode }) {
   const cart = useCart();
-  const colors = colorsByCategory[item.category] as (keyof typeof swatches)[];
+  const colors = productColors(item);
   const sizes = item.category === 'Sneakers' ? ['EU 38', 'EU 39', 'EU 40', 'EU 41', 'EU 42'] : item.id === 'ridge-jacket' ? ['S', 'M', 'L', 'XL'] : ['One size'];
   const [view, setView] = useState(0);
   const [color, setColor] = useState(colors[0]);
@@ -66,7 +58,7 @@ export function ProductDetail({ item, favoriteAction }: { item: Product; favorit
           <h2>Listing option</h2><p>{item.option.label}</p>
           <Link className="text-link" href={`/products/${item.option.baseId}`}>View base product</Link>
         </div> : <>
-          <div className="variant-group"><h2>Color <span>{color}</span></h2><div>{colors.map((value, index) => <button type="button" key={value} className="variant-color" style={{ '--swatch': swatches[value] } as React.CSSProperties} aria-label={value} aria-pressed={color === value} disabled={unavailable || (index === 2 && item.stock === 'Low stock')} onClick={() => setColor(value)} />)}</div></div>
+          <div className="variant-group"><h2>Color <span>{color}</span></h2><div>{colors.map((value, index) => <button type="button" key={value} className="variant-color" style={{ '--swatch': swatch(value) } as React.CSSProperties} aria-label={value} aria-pressed={color === value} disabled={unavailable || (index === 2 && item.stock === 'Low stock')} onClick={() => setColor(value)} />)}</div></div>
           <div className="variant-group"><h2>Size</h2><div>{sizes.map((value, index) => <button type="button" key={value} className="size-chip" aria-pressed={size === value} onClick={() => setSize(value)} disabled={unavailable || (index === sizes.length - 1 && sizes.length > 1)}>{value}</button>)}</div></div>
         </>}
         <div className="variant-group"><h2>Quantity</h2><div className="quantity-control"><button type="button" onClick={() => setQuantity(quantity - 1)} disabled={quantity <= 1} aria-label="Decrease quantity"><Minus size={17} /></button><output aria-label="Quantity">{quantity}</output><button type="button" onClick={() => setQuantity(quantity + 1)} disabled={unavailable || quantity >= limit} aria-label="Increase quantity"><Plus size={17} /></button></div></div>

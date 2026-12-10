@@ -97,7 +97,7 @@ class ChatService:
                 answer = latest_answer(result.get("messages", []))
                 yield finished(
                     thread_id, answer.get("text") or "I couldn’t complete that request.",
-                    products=answer.get("products", []),
+                    products=answer.get("products", []), orders=answer.get("orders", []),
                 )
 
     async def expire_proposal(self, identity: Identity, thread: UUID, proposal: dict, config: dict) -> bool:

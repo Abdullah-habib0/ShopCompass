@@ -91,10 +91,25 @@ def test_stream_resets_previews_when_the_model_calls_a_tool():
     ("Should I buy the second one?", False, False),
     ("Place my order", False, True),
     ("Buy everything in my cart", False, True),
+    ("ok I want to buy this", True, True),
+    ("Checkout please", False, True),
 ])
 def test_product_purchase_and_checkout_are_separate_intents(message, add_allowed, checkout_allowed):
     assert allows_write("add_to_cart", message) is add_allowed
     assert allows_write("propose_order", message) is checkout_allowed
+
+
+@pytest.mark.parametrize(("tool", "message", "previous_reply", "allowed"), [
+    ("propose_order", "yes", "Do you want me to place the order now?", True),
+    ("propose_order", "Yes please, go ahead.", "Shall I check out your cart?", True),
+    ("propose_order", "yes", "Here are a few shirts that are in stock.", False),
+    ("propose_order", "yes but remove the cap first", "Shall I place the order?", False),
+    ("propose_order", "no", "Shall I place the order?", False),
+    ("propose_parcel", "sure", "Should I create the parcel to Canada?", True),
+    ("add_to_cart", "yes", "Would you like me to add it to your cart? You can order later.", False),
+])
+def test_short_yes_only_answers_an_order_or_parcel_offer(tool, message, previous_reply, allowed):
+    assert allows_write(tool, message, previous_reply) is allowed
 
 
 def test_streamed_purchase_request_applies_the_selected_catalog_product():

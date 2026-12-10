@@ -35,10 +35,37 @@ class CartSnapshot(BaseModel):
         return self
 
 
+SIZE_WORDS = {"small", "medium", "large"}
+
+
+def name_color(name: str) -> str | None:
+    """The colour a product name states after " · " ("Navy and Cream"); None for sizes or counts.
+
+    Must match nameColor in lib/product-colors.ts, which the product page uses.
+    """
+    parts = name.split(" · ")
+    color = parts[1].split(",")[0].strip() if len(parts) > 1 else ""
+    if not color or any(character.isdigit() for character in color) or color.lower() in SIZE_WORDS:
+        return None
+    return color
+
+
 def product_options(product: dict) -> list[str]:
+    """Options the storefront offers. A colour stated in the name replaces the category colours."""
+    color = None if product["option_label"] else name_color(product["name"])
+    return color_options(product, (color,) if color else COLORS[product["category"]])
+
+
+def accepted_options(product: dict) -> list[str]:
+    """Current options plus the category colours every product offered before names set the colour,
+    so carts saved earlier still update and check out."""
+    legacy = color_options(product, COLORS[product["category"]])
+    return list(dict.fromkeys(product_options(product) + legacy))
+
+
+def color_options(product: dict, colors: tuple[str, ...]) -> list[str]:
     if product["option_label"]:
         return [product["option_label"]]
-    colors = COLORS[product["category"]]
     if product["stock"] == "Low stock":
         colors = colors[:2]
     sizes = ("EU 38", "EU 39", "EU 40", "EU 41") if product["category"] == "Sneakers" else ("One size",)
@@ -72,7 +99,8 @@ class CartService:
         options = product_options(product)
         if option == "default" and len({value.split(" · ")[-1] for value in options}) == 1:
             option = options[0]
-        if option not in options or (existing and requested.option not in ("default", existing.option)):
+        allowed = accepted_options(product) if existing else options
+        if option not in allowed or (existing and requested.option not in ("default", existing.option)):
             return {"error": "Choose an available option before updating the cart.", "available_options": options}
         quantity = requested.quantity + (existing.quantity if existing and operation == "add" else 0)
         limit = 2 if product["stock"] == "Low stock" else 10

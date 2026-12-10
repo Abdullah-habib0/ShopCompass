@@ -4,6 +4,12 @@ const heading = /^\s{0,3}(#{1,6})\s+(.+)$/;
 const listItem = /^\s*([-+*]|\d+[.)])\s+(.+)$/;
 const quote = /^\s*>\s?(.*)$/;
 const fence = /^\s*(?:\x60{3,}|~{3,})/;
+const tableRow = /^\s*\|.*\|\s*$/;
+const tableSeparator = /^\s*\|?(?:\s*:?-{3,}:?\s*\|)+\s*(?::?-{3,}:?\s*)?$/;
+
+function tableCells(line: string) {
+  return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+}
 const inlineTokens = /(\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|_[^_\n]+_|\x60[^\x60\n]+\x60|\[[^\]\n]+\]\([^)\n]+\))/g;
 
 function inline(text: string): ReactNode[] {
@@ -17,7 +23,8 @@ function inline(text: string): ReactNode[] {
 }
 
 function blockStart(line: string) {
-  return !line.trim() || heading.test(line) || listItem.test(line) || quote.test(line) || fence.test(line);
+  return !line.trim() || heading.test(line) || listItem.test(line) || quote.test(line) || fence.test(line)
+    || tableRow.test(line);
 }
 
 export function AnswerMarkdown({ text }: { text: string }) {
@@ -32,6 +39,19 @@ export function AnswerMarkdown({ text }: { text: string }) {
     if (title) {
       const Heading = title[1].length === 1 ? 'h3' : title[1].length === 2 ? 'h4' : 'h5';
       blocks.push(<Heading key={key}>{inline(title[2])}</Heading>);
+      continue;
+    }
+    // Tables are unreadable in the narrow chat panel, so each row becomes a list item:
+    // the first cell in bold, then the other cells labelled with their column names.
+    if (tableRow.test(line) && tableSeparator.test(lines[index] ?? '')) {
+      const header = tableCells(line);
+      const rows: string[][] = [];
+      index++;
+      while (index < lines.length && tableRow.test(lines[index])) rows.push(tableCells(lines[index++]));
+      blocks.push(<ul key={key} className="assistant-table-list">{rows.map((row, position) => <li key={position}>
+        <strong>{inline(row[0] ?? '')}</strong>
+        {row.slice(1).map((cell, column) => cell && <span key={column}> · {header[column + 1] ? `${header[column + 1]}: ` : ''}{inline(cell)}</span>)}
+      </li>)}</ul>);
       continue;
     }
     const item = listItem.exec(line);

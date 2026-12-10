@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.services.cart import CartSnapshot
 from app.services.catalog import CatalogProduct
+from app.services.chat_presentation import OrderCard
 
 
 class ChatRequest(BaseModel):
@@ -39,6 +40,7 @@ class Message(BaseModel):
     role: Literal["customer", "assistant"]
     text: str
     products: list[ChatProduct] = Field(default_factory=list)
+    orders: list[OrderCard] = Field(default_factory=list)
 
 
 class ChatHistory(BaseModel):
@@ -58,5 +60,6 @@ class ChatResponse(BaseModel):
     thread_id: UUID
     reply: str
     products: list[ChatProduct] = Field(default_factory=list)
+    orders: list[OrderCard] = Field(default_factory=list)
     cart_command: dict | None = None
     proposal: dict | None = None
