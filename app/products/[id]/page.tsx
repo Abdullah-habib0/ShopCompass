@@ -1,15 +1,15 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChevronRight } from 'lucide-react';
-import { catalog } from '../../../lib/catalog';
-import { getCatalogProduct, getRelatedProducts, usesDatabaseCatalog } from '../../../backend/catalog/service';
+import { getCatalogProduct, getRelatedProducts } from '../../../backend/catalog/service';
 import { CatalogUnavailable } from '../../catalog-unavailable';
 import { FavoriteToggle } from '../../favorites/favorite-toggle';
-import { getProductFavorite, usesDatabaseFavorites } from '../../../backend/favorites/service';
+import { getProductFavorite } from '../../../backend/favorites/service';
 import { ProductCard } from '../../product-card';
 import { ProductDetail } from './product-detail';
 
-export function generateStaticParams() { return usesDatabaseCatalog() || usesDatabaseFavorites() ? [] : catalog.map(({ id }) => ({ id })); }
+// Product data and the favorite state may depend on the current request.
+export const dynamic = 'force-dynamic';
 
 export default async function ProductPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
