@@ -1,21 +1,18 @@
 from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import FastAPI, Request
-from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
-from groq import APIError
+from fastapi import FastAPI
 from langchain_groq import ChatGroq
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
-from psycopg import Error as DatabaseError
-from psycopg_pool import PoolTimeout
 
-from app.agent.graph import BudgetExceeded, register_graph
+from app.agent.graph import register_graph
+from app.api.v1.errors import ERRORS, safe_error
 from app.api.v1.routes import router
-from app.clients.supabase import SessionInvalid, StoreUnavailable, Supabase
+from app.clients.supabase import Supabase
 from app.config import Settings, assistant_docs_enabled, load_settings
+from app.diagnostics import configure_logging
 from app.repositories.catalog import CatalogRepository
-from app.repositories.conversations import Conversations, ThreadBusy, ThreadUnavailable
+from app.repositories.conversations import Conversations
 from app.repositories.database import make_pool
 from app.repositories.favorites import FavoritesRepository
 from app.repositories.fulfillment import FulfillmentRepository
@@ -34,28 +31,11 @@ from app.tools.favorites import favorite_tools
 from app.tools.fulfillment import fulfillment_tools
 from app.tools.orders import order_tools
 
-ERRORS = {
-    RequestValidationError: (422, "Check your message and try again."),
-    SessionInvalid: (401, "Sign in again to continue."),
-    ThreadUnavailable: (404, "This conversation is unavailable."),
-    ThreadBusy: (409, "This conversation is already processing a request."),
-    BudgetExceeded: (429, "The assistant has reached its usage limit. Try again later."),
-    TimeoutError: (503, "The assistant timed out. Please try again."),
-    APIError: (503, "The assistant is temporarily unavailable. Please try again."),
-    StoreUnavailable: (503, "ShopCompass data is temporarily unavailable."),
-    DatabaseError: (503, "The assistant is temporarily unavailable. Please try again."),
-    PoolTimeout: (503, "The assistant is temporarily unavailable. Please try again."),
-}
-
-
-async def safe_error(_: Request, error: Exception) -> JSONResponse:
-    status, message = next(value for kind, value in ERRORS.items() if isinstance(error, kind))
-    return JSONResponse({"detail": message}, status_code=status)
-
 
 def create_app(settings: Settings | None = None, *, model=None, http_transport=None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        configure_logging()
         config = settings or load_settings()
         database_url = config.database_url.get_secret_value()
         async with (
@@ -70,7 +50,7 @@ def create_app(settings: Settings | None = None, *, model=None, http_transport=N
                 model=config.groq_model, api_key=config.groq_key, timeout=12, max_retries=0, max_tokens=700,
             )
             catalog = CatalogService(CatalogRepository(store))
-            orders = OrdersService(OrdersRepository(store))
+            orders = OrdersService(OrdersRepository(store), catalog)
             favorites = FavoritesService(FavoritesRepository(store), catalog)
             fulfillment = FulfillmentService(FulfillmentRepository(store), catalog, orders)
             tools = (

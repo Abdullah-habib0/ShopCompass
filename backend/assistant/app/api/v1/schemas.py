@@ -30,20 +30,21 @@ class CartAcknowledgement(ThreadRequest):
     cart: CartSnapshot
 
 
+class ChatProduct(CatalogProduct):
+    currency: Literal["USD"]
+    href: Annotated[str, Field(pattern=r"^/products/[a-z0-9]+(?:-[a-z0-9]+)*$")]
+
+
 class Message(BaseModel):
     role: Literal["customer", "assistant"]
     text: str
+    products: list[ChatProduct] = Field(default_factory=list)
 
 
 class ChatHistory(BaseModel):
     messages: list[Message]
     cart_command: dict | None = None
     proposal: dict | None = None
-
-
-class ChatProduct(CatalogProduct):
-    currency: Literal["USD"]
-    href: Annotated[str, Field(pattern=r"^/products/[a-z0-9]+(?:-[a-z0-9]+)*$")]
 
 
 class ConfirmationResponse(BaseModel):

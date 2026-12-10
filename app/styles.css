@@ -445,6 +445,19 @@ dialog::backdrop { background: #17212b65; }
 .user-message small { color: #d3dce1; font-size: .6875rem; }
 .assistant-bubble { justify-self: start; min-width: 0; max-width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 12px 12px 12px 2px; font-size: .875rem; display: grid; gap: 8px; padding: 9px; }
 .assistant-bubble > .assistant-source { width: max-content; max-width: 100%; }
+.assistant-answer-text { display: grid; gap: 8px; white-space: pre-line; overflow-wrap: anywhere; }
+.assistant-answer-text :is(h3, h4, h5) { margin: 0; font-size: .95rem; line-height: 1.35; }
+.assistant-answer-text :is(ul, ol) { margin: 0; padding-inline-start: 20px; }
+.assistant-answer-text li + li { margin-top: 3px; }
+.assistant-answer-text blockquote { margin: 0; padding-inline-start: 10px; border-inline-start: 2px solid var(--border); }
+.assistant-answer-text pre { margin: 0; padding: 6px; background: var(--paper); white-space: pre-wrap; }
+.assistant-product-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.assistant-product-link { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 6px; border: 1px solid var(--border); border-radius: var(--radius); }
+.assistant-product-link:hover { border-color: var(--teal); }
+.assistant-product-link img { width: 48px; height: 48px; border-radius: var(--radius); object-fit: cover; flex: none; }
+.assistant-product-link > div { min-width: 0; display: grid; gap: 3px; }
+.assistant-product-link strong { overflow-wrap: anywhere; font-size: .8125rem; line-height: 1.3; }
+.assistant-product-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .75rem; }
 .assistant-products { display: flex; max-width: 100%; gap: 5px; overflow-x: auto; padding-bottom: 3px; }
 .assistant-products article { flex: 0 0 min(32%, 120px); min-width: 92px; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .assistant-products article img { width: 100%; height: 68px; object-fit: cover; }

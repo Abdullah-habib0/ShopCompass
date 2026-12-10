@@ -54,10 +54,11 @@ class Conversations:
                     await conn.close()
                     raise
 
-    async def consume(self, scope: str, seconds: int, amount: int, limit: int) -> bool:
-        if amount > limit:
-            return False
+    async def consume(self, scope: str, seconds: int, amount: int, limit: int) -> int | None:
+        """Reserve usage or return the seconds until the current window resets."""
         bucket = (int(time()) // seconds) * seconds
+        if amount > limit:
+            return bucket + seconds - int(time())
         async with self.pool.connection() as conn:
             row = await (await conn.execute(
                 """insert into usage_windows as windows (scope_key, bucket, consumed) values (%s,%s,%s)
@@ -66,4 +67,4 @@ class Conversations:
                 (scope, bucket, amount, limit),
             )).fetchone()
             await conn.execute("delete from usage_windows where bucket < %s", (int(time()) - 172800,))
-        return row is not None
+        return None if row else max(1, bucket + seconds - int(time()))

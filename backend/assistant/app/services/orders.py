@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field
 
 from app.repositories.orders import OrdersRepository
-from app.services.catalog import ProductId
+from app.services.catalog import CatalogService, ProductId
 
 OrderReference = Annotated[str, Field(pattern=r"(?i)^SC-\d{6}-(?:\d{4}|[A-F0-9]{16})$")]
 TrackingReference = Annotated[str, Field(pattern=r"(?i)^SCP?-\d{6}-(?:\d{4}|[A-F0-9]{16})$")]
@@ -21,6 +21,7 @@ PARCEL_EVENTS = (
     ("customs_at", "In customs"), ("delivered_at", "Delivered"),
 )
 PositiveNumber = Annotated[float, Field(gt=0, le=1_000_000)]
+ORDER_PREVIEW_LINES = 3
 OrderStatus = Literal[
     "Ordered", "Purchased", "In warehouse", "Inspecting", "Parcel packed",
     "Shipped", "In customs", "Delivered", "Issue",
@@ -77,18 +78,39 @@ def quote_for_orders(orders: list[Order], destination: Destination) -> dict:
 
 
 class OrdersService:
-    def __init__(self, repository: OrdersRepository):
+    def __init__(self, repository: OrdersRepository, catalog: CatalogService):
         self.repository = repository
+        self.catalog = catalog
 
     async def list(self, token: str, limit: int, *, warehouse: bool = False) -> dict:
         rows = await self.repository.orders(token, limit, warehouse=warehouse)
-        return {"orders": [Order.model_validate(row).summary() for row in rows]}
+        orders = [Order.model_validate(row) for row in rows]
+        names = await self.item_names(orders, limit=ORDER_PREVIEW_LINES)
+        return {"orders": [self.describe(order, names, limit=ORDER_PREVIEW_LINES) for order in orders]}
 
     async def details(self, token: str, reference: str) -> dict:
         order = await self.find(token, reference)
         if not order:
             return {"error": "Order unavailable."}
-        return {**order.summary(), "items": [item.model_dump() for item in order.customer_order_items]}
+        return self.describe(order, await self.item_names([order]))
+
+    async def item_names(self, orders: list[Order], *, limit: int | None = None) -> dict[str, str]:
+        ids = dict.fromkeys(item.product_id for order in orders for item in order.customer_order_items[:limit])
+        return await self.catalog.names_by_id(list(ids))
+
+    @staticmethod
+    def describe(order: Order, names: dict[str, str], *, limit: int | None = None) -> dict:
+        items = [
+            {"name": names.get(item.product_id), "quantity": item.quantity}
+            for item in order.customer_order_items[:limit]
+        ]
+        if limit is None:
+            for item, line in zip(items, order.customer_order_items, strict=True):
+                item["product_id"] = line.product_id
+        return {
+            **order.summary(), "items": items,
+            "additional_product_count": len(order.customer_order_items) - len(items),
+        }
 
     async def find(self, token: str, reference: str, column: str = "reference") -> Order | None:
         rows = await self.repository.get(token, [reference.upper()], column)

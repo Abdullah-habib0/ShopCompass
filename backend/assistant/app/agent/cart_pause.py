@@ -18,8 +18,12 @@ def pause_cart(state: dict) -> dict:
     pending = state["pending_cart"]
     result = interrupt(pending["directive"])
     reply = CART_REPLIES[result["status"]]
+    directive = pending["directive"]
+    if result["status"] == "applied" and directive["operation"] == "add":
+        product_name = directive["line"]["name"]
+        reply = f"Added {product_name} to your cart."
     return {
-        "pending_cart": None, "cart_receipt": {"id": pending["directive"]["id"], "reply": reply},
+        "pending_cart": None, "cart_receipt": {"id": directive["id"], "reply": reply},
         "messages": [
             ToolMessage(id=pending["message_id"], tool_call_id=pending["tool_call_id"],
                         content=json.dumps({"status": result["status"], "message": reply})),

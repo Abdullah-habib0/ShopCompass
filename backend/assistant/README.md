@@ -39,9 +39,26 @@ uv run python -m app.run
 ```
 
 Set `SHOPCOMPASS_ASSISTANT_URL=http://127.0.0.1:8001` and the matching
-`SHOPCOMPASS_ASSISTANT_BRIDGE_KEY` in the storefront's server environment.
+`SHOPCOMPASS_ASSISTANT_BRIDGE_KEY` in the storefront's server environment when
+running the two processes independently.
 In deployments where forwarding changes the request origin, set
 `SHOPCOMPASS_STOREFRONT_ORIGIN` to the exact browser-facing origin.
+
+## Deploy on Vercel
+
+Use the repository root as the Vercel project root. The root `vercel.json`
+deploys the Next.js storefront as the public `app` service and FastAPI as the
+internal `assistant` service. The storefront calls FastAPI through its existing
+server routes under `/api/assistant`. Vercel injects
+`SHOPCOMPASS_INTERNAL_ASSISTANT_URL` into the storefront's functions through the
+binding. Omit manual assistant URL settings in this project.
+
+Set the storefront and assistant environment variables on the same project.
+Use `sslmode=verify-full` and `sslrootcert=./supabase-ca.crt` in the assistant
+database URL. A relative `sslrootcert` is resolved from this folder, whatever
+directory the function starts in.
+Run `vercel dev --local` from the repository root to develop both services
+with the same routing and binding.
 
 Run `uv run pytest` for controlled model tests. Set
 `ASSISTANT_TEST_DATABASE_URL` to an isolated database that has the assistant

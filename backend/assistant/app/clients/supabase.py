@@ -2,6 +2,15 @@ from uuid import UUID
 
 import httpx
 
+from app.diagnostics import logger
+
+
+def log_store_failure(method: str, path: str, error: Exception) -> None:
+    """Record why Supabase was unavailable without its URL query, headers or response body."""
+    status = error.response.status_code if isinstance(error, httpx.HTTPStatusError) else None
+    logger.warning("Supabase request failed: method=%s path=%s error_type=%s status=%s",
+                   method, path, type(error).__name__, status)
+
 
 class StoreUnavailable(Exception):
     """The data requested from ShopCompass could not be loaded."""
@@ -32,8 +41,9 @@ class Supabase:
                 raise SessionInvalid()
             response.raise_for_status()
             return UUID(response.json()["id"])
-        except (httpx.HTTPError, KeyError, TypeError, ValueError):
-            raise StoreUnavailable() from None
+        except (httpx.HTTPError, KeyError, TypeError, ValueError) as error:
+            log_store_failure("GET", "auth/v1/user", error)
+            raise StoreUnavailable() from error
 
     async def query(self, path: str, params: dict, token: str | None = None) -> list:
         return await self._request("GET", path, token, params=params)
@@ -59,5 +69,6 @@ class Supabase:
                 raise StoreRejected()
             response.raise_for_status()
             return response.json() if response.content else None
-        except (httpx.HTTPError, ValueError):
-            raise StoreUnavailable() from None
+        except (httpx.HTTPError, ValueError) as error:
+            log_store_failure(method, f"rest/v1/{path}", error)
+            raise StoreUnavailable() from error

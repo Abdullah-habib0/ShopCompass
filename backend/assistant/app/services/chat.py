@@ -1,16 +1,28 @@
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import aclosing
 from time import monotonic
 from uuid import UUID, uuid4
 
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import HumanMessage
 from langgraph.types import Command
 
 from app.agent.approval import current_proposal, proposal_expired, public_proposal
 from app.agent.cart_pause import cart_expired, matches_change
-from app.agent.graph import BudgetExceeded, TurnContext
+from app.agent.graph import TurnContext
 from app.repositories.conversations import Conversations, Identity, ThreadUnavailable
 from app.repositories.proposals import Proposals
 from app.services.cart import CartSnapshot
+from app.services.chat_presentation import chat_messages, latest_answer
+from app.services.chat_stream import graph_events
+
+
+class UsageLimitExceeded(Exception):
+    """A ShopCompass usage window cannot accept another request."""
+
+    def __init__(self, detail: str, retry_after: int):
+        super().__init__(detail)
+        self.retry_after = retry_after
 
 
 class ChatService:
@@ -24,18 +36,29 @@ class ChatService:
     async def limit(self, identity: Identity) -> None:
         limit = 10 if identity.kind == "customer" else 5
         scope = f"{identity.kind}:{identity.identifier}"
-        if identity.guest_network and not await self.conversations.consume(
-            f"guest-network:{identity.guest_network}", 60, 1, 20
-        ):
-            raise BudgetExceeded()
-        if not await self.conversations.consume(scope, 60, 1, limit):
-            raise BudgetExceeded()
+        if identity.guest_network:
+            retry_after = await self.conversations.consume(f"guest-network:{identity.guest_network}", 60, 1, 20)
+            if retry_after is not None:
+                raise UsageLimitExceeded(f"Too many guest requests from this network. Try again in {retry_after}s.",
+                                         retry_after)
+        retry_after = await self.conversations.consume(scope, 60, 1, limit)
+        if retry_after is not None:
+            raise UsageLimitExceeded(f"Too many chat requests. Try again in {retry_after}s.", retry_after)
 
     async def reserve(self, amount: int) -> None:
-        if not await self.conversations.consume("groq:project", 86400, amount, self.daily_tokens):
-            raise BudgetExceeded()
+        retry_after = await self.conversations.consume("groq:project", 86400, amount, self.daily_tokens)
+        if retry_after is not None:
+            raise UsageLimitExceeded("ShopCompass reached its daily assistant budget. It resets at midnight UTC.",
+                                     retry_after)
 
     async def reply(self, identity: Identity, message: str, thread: UUID | None, cart: CartSnapshot | None) -> dict:
+        async with aclosing(self.turn(identity, message, thread, cart)) as events:
+            return (await anext(events))["data"]
+
+    async def turn(
+        self, identity: Identity, message: str, thread: UUID | None, cart: CartSnapshot | None,
+        *, streaming: bool = False,
+    ) -> AsyncIterator[dict]:
         async with asyncio.timeout(self.deadline):
             await self.limit(identity)
             thread_id = thread or uuid4()
@@ -46,19 +69,36 @@ class ChatService:
                     state = await self.graph.aget_state(config)
                     proposal = current_proposal(state.values)
                     if proposal and not await self.expire_proposal(identity, thread, proposal, config):
-                        return {"thread_id": thread, "reply": "", "proposal": public_proposal(proposal)}
+                        yield finished(thread, "", proposal=public_proposal(proposal))
+                        return
                     if pending := current_cart(state.values):
                         if not cart_expired(pending):
-                            return {"thread_id": thread_id, "reply": "", "cart_command": pending}
+                            yield finished(thread_id, "", cart_command=pending)
+                            return
                         await self.graph.ainvoke(Command(resume={"status": "expired"}), config, context=context)
-                result = await self.graph.ainvoke({"messages": [HumanMessage(content=message)]}, config, context=context)
+                inputs = {"messages": [HumanMessage(content=message)]}
+                if streaming:
+                    result = {}
+                    async with aclosing(graph_events(self.graph, inputs, config, context)) as events:
+                        async for event in events:
+                            if event["type"] == "state":
+                                result = event["data"]
+                            else:
+                                yield event
+                else:
+                    result = await self.graph.ainvoke(inputs, config, context=context)
                 if proposed := current_proposal(result):
                     await self.proposals.record(thread_id, identity.identifier, proposed)
-                    return {"thread_id": thread_id, "reply": "", "proposal": public_proposal(proposed)}
+                    yield finished(thread_id, "", proposal=public_proposal(proposed))
+                    return
                 if command := current_cart(result):
-                    return {"thread_id": thread_id, "reply": "", "cart_command": command}
-                reply = reply_text(result["messages"][-1]) or "I couldn’t complete that request."
-                return {"thread_id": thread_id, "reply": reply, "products": list(context.products.values())}
+                    yield finished(thread_id, "", cart_command=command)
+                    return
+                answer = latest_answer(result.get("messages", []))
+                yield finished(
+                    thread_id, answer.get("text") or "I couldn’t complete that request.",
+                    products=answer.get("products", []),
+                )
 
     async def expire_proposal(self, identity: Identity, thread: UUID, proposal: dict, config: dict) -> bool:
         await self.proposals.record(thread, identity.identifier, proposal)
@@ -73,13 +113,7 @@ class ChatService:
     async def history(self, identity: Identity, thread: UUID) -> dict:
         async with self.conversations.claim(thread, identity):
             state = await self.graph.aget_state(self.config(thread))
-            messages = state.values.get("messages", [])
-            history = [
-                {"role": "customer" if isinstance(message, HumanMessage) else "assistant", "text": reply_text(message)}
-                for message in messages[-40:]
-                if isinstance(message, HumanMessage)
-                or (isinstance(message, AIMessage) and not message.tool_calls and reply_text(message))
-            ]
+            history = chat_messages(state.values.get("messages", []))[-40:]
 
             proposal = current_proposal(state.values)
             if proposal:
@@ -116,10 +150,5 @@ def current_cart(state: dict) -> dict | None:
     return pending["directive"] if pending else None
 
 
-def reply_text(message) -> str:
-    if isinstance(message.content, str):
-        return message.content
-    return "".join(
-        block.get("text", "") for block in message.content
-        if isinstance(block, dict) and block.get("type") == "text" and isinstance(block.get("text"), str)
-    )
+def finished(thread: UUID, reply: str, **fields) -> dict:
+    return {"type": "result", "data": {"thread_id": thread, "reply": reply, **fields}}
