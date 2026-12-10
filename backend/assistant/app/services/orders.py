@@ -1,3 +1,4 @@
+import builtins
 from math import ceil
 from typing import Annotated, Literal
 
@@ -94,7 +95,9 @@ class OrdersService:
             return {"error": "Order unavailable."}
         return self.describe(order, await self.item_names([order]))
 
-    async def item_names(self, orders: list[Order], *, limit: int | None = None) -> dict[str, str]:
+    # Inside this class `list` is the method above; annotations use builtins.list so Python < 3.14,
+    # which evaluates them when the class is created, does not subscript the method.
+    async def item_names(self, orders: builtins.list[Order], *, limit: int | None = None) -> dict[str, str]:
         ids = dict.fromkeys(item.product_id for order in orders for item in order.customer_order_items[:limit])
         return await self.catalog.names_by_id(list(ids))
 
@@ -116,7 +119,7 @@ class OrdersService:
         rows = await self.repository.get(token, [reference.upper()], column)
         return Order.model_validate(rows[0]) if rows else None
 
-    async def estimate(self, token: str, references: list[str], destination: Destination) -> dict:
+    async def estimate(self, token: str, references: builtins.list[str], destination: Destination) -> dict:
         unique = {reference.upper() for reference in references}
         if len(unique) != len(references):
             return {"error": "Select each warehouse order once."}
