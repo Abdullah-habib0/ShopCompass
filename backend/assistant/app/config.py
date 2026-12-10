@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field, SecretStr
 
-DEFAULT_DAILY_TOKENS = 1_000_000
+DEFAULT_DAILY_TOKENS = 1_500_000
 
 
 class Settings(BaseModel):
