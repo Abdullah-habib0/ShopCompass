@@ -130,13 +130,19 @@ def register_graph(model, tools, checkpointer):
     builder.add_node("tools", tools_node)
     builder.add_node("cart", pause_cart)
     builder.add_node("approval", pause_proposal)
-    builder.add_edge(START, "model")
+    builder.add_conditional_edges(
+        START, lambda state: "cart" if state.get("pending_cart") else "model",
+        {"cart": "cart", "model": "model"},
+    )
     builder.add_conditional_edges(
         "model", lambda state: "tools" if state["messages"][-1].tool_calls else END,
         {"tools": "tools", END: END},
     )
     builder.add_conditional_edges("tools", next_tool_step)
-    builder.add_edge("cart", END)
+    builder.add_conditional_edges(
+        "cart", lambda state: "approval" if state.get("pending_proposal") else END,
+        {"approval": "approval", END: END},
+    )
     builder.add_edge("approval", END)
     return builder.compile(checkpointer=checkpointer)
 

@@ -100,10 +100,10 @@ export function LiveConversation({ isOpen, onClose }: { isOpen: boolean; onClose
     recoveryRequest.current = controller;
     setCartRecovery(undefined);
     setPending(true);
-    void acknowledgeCart(cartRecovery.thread, cartRecovery.command, controller.signal).then((reply) => {
-      if (!controller.signal.aborted && reply) {
-        setMessages((current) => [...current, { role: 'assistant', text: reply }]);
-      }
+    void acknowledgeCart(cartRecovery.thread, cartRecovery.command, controller.signal).then((result) => {
+      if (controller.signal.aborted) return;
+      setProposal(result.proposal || undefined);
+      if (result.reply) setMessages((current) => [...current, { role: 'assistant', text: result.reply }]);
     }).catch((cause) => {
       if (controller.signal.aborted) return;
       console.error('[assistant] Cart recovery could not be confirmed.', cause);
@@ -123,7 +123,7 @@ export function LiveConversation({ isOpen, onClose }: { isOpen: boolean; onClose
     if (isOpen && log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [isOpen, messages, pending, draftReply]);
 
-  async function acknowledgeCart(threadId: string, command: unknown, signal?: AbortSignal) {
+  async function acknowledgeCart(threadId: string, command: unknown, signal?: AbortSignal): Promise<ChatResult> {
     if (!isCartCommand(command)) throw new Error('Invalid cart request.');
     signal?.throwIfAborted();
     const receipt: CartReceipt = await cart.apply(command);
@@ -131,8 +131,7 @@ export function LiveConversation({ isOpen, onClose }: { isOpen: boolean; onClose
       thread_id: threadId, command_id: command.id, ...receipt,
     }, signal);
     if (!response.ok) throw new Error(`The cart result could not be confirmed (status ${response.status}).`);
-    const result = await response.json();
-    return typeof result.reply === 'string' ? result.reply : '';
+    return response.json();
   }
 
   async function send(event: FormEvent) {
@@ -156,11 +155,13 @@ export function LiveConversation({ isOpen, onClose }: { isOpen: boolean; onClose
       if (controller.signal.aborted) return;
       setThread(result.thread_id);
       sessionStorage.setItem(threadKey, result.thread_id);
-      setProposal(result.proposal || undefined);
-      const reply = result.cart_command
-        ? await acknowledgeCart(result.thread_id, result.cart_command, controller.signal) : result.reply;
-      if (reply && !controller.signal.aborted) {
-        setMessages((current) => [...current, { role: 'assistant', text: reply, products: result.products, orders: result.orders }]);
+      if (result.cart_command) setProposal(undefined);
+      const answer = result.cart_command
+        ? await acknowledgeCart(result.thread_id, result.cart_command, controller.signal) : result;
+      if (controller.signal.aborted) return;
+      setProposal(answer.proposal || undefined);
+      if (answer.reply) {
+        setMessages((current) => [...current, { role: 'assistant', text: answer.reply, products: answer.products, orders: answer.orders }]);
       }
     } catch (error) {
       if (controller.signal.aborted) return;
