@@ -17,6 +17,7 @@ type ChatResult = {
   thread_id: string;
   reply: string;
   products?: LiveMessage['products'];
+  orders?: LiveMessage['orders'];
   proposal?: Proposal | null;
   cart_command?: unknown;
 };
@@ -159,7 +160,7 @@ export function LiveConversation({ isOpen, onClose }: { isOpen: boolean; onClose
       const reply = result.cart_command
         ? await acknowledgeCart(result.thread_id, result.cart_command, controller.signal) : result.reply;
       if (reply && !controller.signal.aborted) {
-        setMessages((current) => [...current, { role: 'assistant', text: reply, products: result.products }]);
+        setMessages((current) => [...current, { role: 'assistant', text: reply, products: result.products, orders: result.orders }]);
       }
     } catch (error) {
       if (controller.signal.aborted) return;

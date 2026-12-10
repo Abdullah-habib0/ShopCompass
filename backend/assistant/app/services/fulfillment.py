@@ -4,7 +4,7 @@ from uuid import UUID, uuid4
 
 from app.clients.supabase import StoreRejected, StoreUnavailable
 from app.repositories.fulfillment import FulfillmentRepository
-from app.services.cart import CartSnapshot, product_options
+from app.services.cart import CartSnapshot, accepted_options
 from app.services.catalog import CatalogService
 from app.services.orders import Destination, OrdersService
 
@@ -25,7 +25,7 @@ class FulfillmentService:
             product = by_id.get(line.id)
             if not product or product["stock"] == "Out of stock":
                 return {"error": "A product is no longer available. Review your cart."}
-            if line.option not in product_options(product) or (product["stock"] == "Low stock" and line.quantity > 2):
+            if line.option not in accepted_options(product) or (product["stock"] == "Low stock" and line.quantity > 2):
                 return {"error": "An option or quantity is no longer available. Review your cart."}
             items.append({**line.model_dump(), "price": product["price"], "name": product["name"]})
         cents = sum(round(item["price"] * 100) * item["quantity"] for item in items)

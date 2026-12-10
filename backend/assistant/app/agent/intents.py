@@ -1,11 +1,19 @@
 from re import search
 
+# An explicit request to order the whole cart. It never also counts as adding a product.
+ORDER = (
+    r"\b(?:place|submit|complete|finish|confirm)\b.*\border\b|\bcheck ?out\b"
+    r"|\b(?:buy|purchase|order)\b.*\b(?:cart|everything)\b"
+)
+# "Buy this" can mean the cart just shown or the product just shown; the model picks the tool.
+BUY_THIS = r"\b(?:buy|purchase|order)\s+(?:it|this|that|these|those|them|all)\b"
 WRITE_REQUESTS = {
-    "propose_order": r"\b(?:place|submit)\b.*\border\b|\b(?:checkout|check out)\b|\b(?:buy|purchase)\b.*\bcart\b",
+    "propose_order": ORDER + "|" + BUY_THIS,
     "propose_parcel": r"\b(?:consolidate|pack)\b|\bcreate\b.*\bparcel\b",
     "add_to_cart": (
         r"\b(?:add|put)\b.*\bcart\b"
-        r"|^(?:please\s+|i want to\s+|i would like to\s+|i['’]d like to\s+)?(?:buy|purchase)\s+\w"
+        r"|^(?:(?:ok(?:ay)?|yes|so|great|cool)[,.!]?\s+)?"
+        r"(?:please\s+|i want to\s+|i would like to\s+|i['’]d like to\s+)?(?:buy|purchase)\s+\w"
     ),
     "remove_from_cart": r"\b(?:remove|delete|take)\b.*\bcart\b",
     "set_cart_quantity": r"\b(?:change|set|update|increase|decrease)\b.*\b(?:cart|quantity)\b",
@@ -14,12 +22,27 @@ WRITE_REQUESTS = {
 }
 NEGATED = r"\b(?:do not|don['’]t|never|without|should i|how (?:do|can) i)\b"
 
+# A short "yes" may answer the assistant's own offer to prepare an order or parcel. Those
+# actions only prepare a summary; the customer still approves it with the on-screen button.
+# Cart changes apply without a button, so they keep needing an explicit request.
+FILLER = r"(?:please|go ahead|do it|place it|submit it|confirm|thanks|thank you|sure|yes)"
+AFFIRMATION = (
+    r"^(?:yes|yeah|yep|yup|sure|ok|okay|go ahead|do it|please do|confirm|sounds good)"
+    rf"(?:[\s,.!]+{FILLER})*[\s,.!]*$"
+)
+OFFERS = {"propose_order": r"\b(?:order|check ?out|purchase)\b", "propose_parcel": r"\bparcel\b"}
 
-def allows_write(tool: str, latest_customer_message: str) -> bool:
+
+def allows_write(tool: str, latest_customer_message: str, previous_reply: str = "") -> bool:
     pattern = WRITE_REQUESTS.get(tool)
     if pattern is None:
         return True
     question = latest_customer_message.strip().lower()
-    if tool == "add_to_cart" and search(WRITE_REQUESTS["propose_order"], question):
+    if tool == "add_to_cart" and search(ORDER, question):
         return False
-    return not search(NEGATED, question) and bool(search(pattern, question))
+    if search(NEGATED, question):
+        return False
+    if search(pattern, question):
+        return True
+    offer = OFFERS.get(tool)
+    return bool(offer and search(AFFIRMATION, question) and search(offer, previous_reply.lower()))
