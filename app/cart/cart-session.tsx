@@ -1,16 +1,27 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { isCartCommand, type AssistantCartLine, type CartCommand, type CartReceipt, type CartSnapshot } from '../../lib/assistant-cart';
 import { maxDemoOrderLines } from '../../lib/demo-fulfillment';
+import { assistantSessionVersion } from '../../lib/assistant-session';
+import { cartOwnership } from '../../lib/cart-owner';
 
-type Cart = { lines: AssistantCartLine[]; requestId: string; receipts?: Record<string, CartReceipt> };
+type Cart = { lines: AssistantCartLine[]; requestId: string; receipts?: Record<string, CartReceipt>; session?: string };
 const storageKey = 'shopcompass-demo-cart';
 const emptyCart: Cart = { lines: [], requestId: '' };
 
 function readCart(fallback: Cart): Cart {
   const stored = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
-  return typeof stored?.requestId === 'string' && Array.isArray(stored.lines) ? stored : fallback;
+  // The in-memory fallback is checked too, so it cannot hand back a cart that was just removed.
+  const saved: Cart = typeof stored?.requestId === 'string' && Array.isArray(stored.lines) ? stored : fallback;
+  const session = assistantSessionVersion();
+  const ownership = cartOwnership(saved.session, session);
+  if (ownership === 'keep') return saved;
+  if (ownership === 'adopt') return { ...saved, session };
+  // Another account's cart is removed before anything, including the assistant, can read it.
+  localStorage.removeItem(storageKey);
+  return { ...emptyCart, session };
 }
 
 function cartSnapshot(cart: Cart): CartSnapshot {
@@ -20,6 +31,7 @@ function cartSnapshot(cart: Cart): CartSnapshot {
 function useCartState() {
   const [cart, setCart] = useState<Cart>(emptyCart);
   const [ready, setReady] = useState(false);
+  const pathname = usePathname();
 
   useEffect(() => {
     function sync(event?: StorageEvent) {
@@ -36,11 +48,19 @@ function useCartState() {
     return () => window.removeEventListener('storage', sync);
   }, []);
 
+  // Sign-in and sign-out finish with a client-side navigation, so re-check whose cart this is.
+  useEffect(() => {
+    setCart((current) => {
+      try { return readCart(current); } catch { return current; }
+    });
+  }, [pathname]);
+
   function syncCart() {
     try { return readCart(cart); } catch { return cart; }
   }
 
-  function save(next: Cart, requireStorage = false) {
+  function save(cartToSave: Cart, requireStorage = false) {
+    const next = { ...cartToSave, session: assistantSessionVersion() };
     try {
       localStorage.setItem(storageKey, JSON.stringify(next));
     } catch {
@@ -77,7 +97,6 @@ function useCartState() {
       if (!isCartCommand(command)) return { status: 'rejected', cart: before };
       const existing = current.receipts?.[command.id];
       if (existing) return existing;
-      if (Date.parse(command.expires_at) <= Date.now()) return { status: 'rejected', cart: before };
       if (command.revision !== before.revision) return { status: 'stale', cart: before };
       const lines = current.lines.filter(({ id }) => id !== command.product_id);
       if (command.line) lines.push(command.line);

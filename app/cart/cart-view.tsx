@@ -7,7 +7,7 @@ import { money } from '../../lib/catalog';
 import { placeCartOrder } from './actions';
 import { useCart } from './cart-session';
 
-export function CartView({ signedIn }: { signedIn: boolean }) {
+export function CartView({ mode }: { mode: 'demo' | 'guest' | 'signed-in' }) {
   const cart = useCart();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -18,12 +18,14 @@ export function CartView({ signedIn }: { signedIn: boolean }) {
       setError('');
       try {
         const items = cart.lines.map(({ id, quantity, price, option }) => ({ id, quantity, price, option }));
-        const result = await placeCartOrder(cart.requestId, items);
+        const ordered = cart.requestId;
+        const result = await placeCartOrder(ordered, items);
         if ('error' in result) {
           setError(result.error);
           return;
         }
-        await cart.clear();
+        // Clear only the cart that was ordered: items added meanwhile (another tab, the assistant) stay.
+        await cart.clearIfRevision(ordered);
         router.push(`/orders/${result.reference}`);
       } catch {
         setError('The order could not be confirmed. Try again.');
@@ -42,7 +44,9 @@ export function CartView({ signedIn }: { signedIn: boolean }) {
     </li>)}</ul>
     <p><strong>Items subtotal {money(cart.lines.reduce((total, item) => total + item.price * item.quantity, 0))} USD</strong></p>
     {error && <p role="alert">{error}</p>}
-    {signedIn ? <button className="button primary" type="button" disabled={pending} onClick={submit}>{pending ? 'Placing order…' : 'Place order'}</button>
-      : <Link href="/sign-in?next=%2Fcart" className="button primary">Sign in to place order</Link>}
+    {mode === 'signed-in' ? <button className="button primary" type="button" disabled={pending} onClick={submit}>{pending ? 'Placing order…' : 'Place order'}</button>
+      : mode === 'guest' ? <Link href="/sign-in?next=%2Fcart" className="button primary">Sign in to place order</Link>
+      // The demo preview has no account service, so a sign-in link could never lead to an order.
+      : <p className="notice-banner" role="status">Placing orders needs a ShopCompass account, which this demo preview does not include.</p>}
   </section>;
 }

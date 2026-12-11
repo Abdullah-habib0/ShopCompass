@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { createHmac, randomUUID } from 'node:crypto';
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
 import { createCustomerClient } from './supabase/server';
 import { isCartSnapshot } from '../lib/assistant-cart';
@@ -60,18 +61,40 @@ async function requestBody(request: Request): Promise<string> {
   }
 }
 
+function signInAgain() {
+  return error(401, 'Sign in again to continue.');
+}
+
 export function assistantConfigured() {
   // The URL binding is only available in functions, while the layout can be built statically.
   return (process.env.SHOPCOMPASS_ASSISTANT_BRIDGE_KEY?.length ?? 0) >= 32;
 }
 
-async function identityHeaders(request: Request, bridgeKey: string): Promise<Record<string, string> | null> {
+/**
+ * The client's IP, used to rate-limit guests by network. Only a header that a proxy in front of the
+ * storefront sets can be trusted, because browsers can send any other. Vercel's is used on Vercel;
+ * elsewhere, set SHOPCOMPASS_CLIENT_IP_HEADER to the header your proxy overwrites (for example
+ * cf-connecting-ip). Without one, all guests share a single network limit.
+ */
+function clientIp(request: Request) {
+  const header = process.env.VERCEL === '1' ? 'x-vercel-forwarded-for' : process.env.SHOPCOMPASS_CLIENT_IP_HEADER;
+  return header ? request.headers.get(header)?.split(',')[0]?.trim() : undefined;
+}
+
+async function identityHeaders(request: Request, bridgeKey: string, operation: Operation): Promise<Record<string, string> | Response> {
   const store = await cookies();
   const supabase = await createCustomerClient();
-  const { data: claims } = supabase ? await supabase.auth.getClaims() : { data: null };
+  const { data: claims, error: claimsError } = supabase ? await supabase.auth.getClaims() : { data: null, error: null };
+  // No session is a guest, but a session that could not be checked is not: continuing as a guest
+  // would make the customer's conversation unavailable. A dead session is cleared by Supabase itself.
+  if (claimsError) {
+    const retryable = isAuthRetryableFetchError(claimsError);
+    log('warn', operation, 'customer session could not be verified', { error: claimsError.name, retryable });
+    return retryable ? error(503, 'The assistant is temporarily unavailable. Please try again.') : signInAgain();
+  }
   if (supabase && claims?.claims.sub) {
     const { data, error: sessionError } = await supabase.auth.getSession();
-    if (sessionError || !data.session?.access_token) return null;
+    if (sessionError || !data.session?.access_token) return signInAgain();
     store.delete(guestCookie);
     return { Authorization: `Bearer ${data.session.access_token}` };
   }
@@ -81,9 +104,7 @@ async function identityHeaders(request: Request, bridgeKey: string): Promise<Rec
   if (guest !== existing) {
     store.set(guestCookie, guest, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/' });
   }
-  const ip = process.env.VERCEL === '1'
-    ? request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() : undefined;
-  const network = createHmac('sha256', bridgeKey).update(ip || 'unknown-network').digest('hex');
+  const network = createHmac('sha256', bridgeKey).update(clientIp(request) || 'unknown-network').digest('hex');
   return { 'X-ShopCompass-Guest': guest, 'X-ShopCompass-Network': network };
 }
 
@@ -117,14 +138,12 @@ export async function forwardAssistant(request: Request, operation: Operation) {
   }
 
   try {
-    const identity = await identityHeaders(request, bridgeKey);
-    if (!identity) {
-      log('warn', operation, 'signed-in customer has no usable Supabase session');
-      return error(401, 'Sign in again to continue.');
-    }
+    const identity = await identityHeaders(request, bridgeKey, operation);
+    if (identity instanceof Response) return identity;
     const suffix = operation === 'chat' || operation === 'delete' ? '' : '/' + operation;
     const path = 'api/v1/chat' + suffix;
-    const target = internalUrl ? new URL(path, url.endsWith('/') ? url : url + '/') : new URL('/' + path, url);
+    // Resolve below the configured URL so a path prefix (https://host/assistant) is kept.
+    const target = new URL(path, url.endsWith('/') ? url : url + '/');
     const allowsHttp = internalUrl || ['localhost', '127.0.0.1', '[::1]'].includes(target.hostname);
     if (target.protocol !== 'https:' && !(target.protocol === 'http:' && allowsHttp)) {
       log('error', operation, 'assistant URL has an unsupported protocol', {

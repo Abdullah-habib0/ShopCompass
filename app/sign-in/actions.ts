@@ -7,8 +7,9 @@ import { assistantSessionCookie } from '../../lib/assistant-session';
 import { safeCustomerDestination } from '../../backend/supabase/navigation';
 import { createCustomerClient } from '../../backend/supabase/server';
 
-async function markAssistantSessionChange() {
-  (await cookies()).set(assistantSessionCookie, randomUUID(), {
+// The marker records whether the account change was a sign-in or a sign-out (see lib/cart-owner.ts).
+async function markAssistantSessionChange(change: 'in' | 'out') {
+  (await cookies()).set(assistantSessionCookie, `${change}.${randomUUID()}`, {
     path: '/', sameSite: 'lax', secure: process.env.NODE_ENV === 'production',
   });
 }
@@ -27,13 +28,13 @@ export async function signInCustomer(_: string, form: FormData): Promise<string>
     if (error.status && error.status >= 500) return 'Sign-in is unavailable right now. Try again in a moment.';
     return 'Sign-in failed. Check your email and password.';
   }
-  await markAssistantSessionChange();
+  await markAssistantSessionChange('in');
   redirect(safeCustomerDestination(form.get('next')));
 }
 
 export async function signOutCustomer() {
   const client = await createCustomerClient();
   await client?.auth.signOut({ scope: 'local' });
-  await markAssistantSessionChange();
+  await markAssistantSessionChange('out');
   redirect('/sign-in');
 }
