@@ -33,14 +33,27 @@ declare
 begin
   begin
     perform public.place_demo_order('f5000000-0000-4000-8000-000000000003',
-      '[{"id":"studio-sleeve","quantity":1,"price":21,"option":"Sand"}]');
+      '[{"id":"studio-sleeve","quantity":1,"price":21,"option":"Sand · One size"}]');
     raise exception 'Out-of-stock order succeeded';
   exception when object_not_in_prerequisite_state then null;
   end;
   begin
     perform public.place_demo_order('f5000000-0000-4000-8000-000000000003',
-      '[{"id":"field-canvas","quantity":1,"price":1,"option":"Sand"}]');
+      '[{"id":"field-canvas","quantity":1,"price":1,"option":"Sand · One size"}]');
     raise exception 'Incorrect price was accepted';
+  exception when object_not_in_prerequisite_state then null;
+  end;
+  -- Options follow the storefront: the listing's own label, or "<colour> · <size>" with the product's sizes.
+  begin
+    perform public.place_demo_order('f5000000-0000-4000-8000-000000000003',
+      '[{"id":"field-canvas","quantity":1,"price":24,"option":"Size XXXL"}]');
+    raise exception 'An option the product does not offer was accepted';
+  exception when object_not_in_prerequisite_state then null;
+  end;
+  begin
+    perform public.place_demo_order('f5000000-0000-4000-8000-000000000003',
+      '[{"id":"court-82","quantity":1,"price":58,"option":"Ivory · One size"}]');
+    raise exception 'A sneaker was ordered without a shoe size';
   exception when object_not_in_prerequisite_state then null;
   end;
   if (select count(*) from public.customer_orders) <> 1 then raise exception 'Invalid cart left a partial order'; end if;
@@ -51,7 +64,7 @@ begin
   if not exists (select 1 from public.customer_order_items where order_reference = first_reference
     and unit_price_usd = 24 and selected_option = 'Sand · One size') then raise exception 'Order snapshot missing'; end if;
   second_reference := public.place_demo_order('f5000000-0000-4000-8000-000000000004',
-    '[{"id":"moss-68","quantity":2,"price":64,"option":"Original"}]');
+    '[{"id":"moss-68","quantity":2,"price":64,"option":"Original · One size"}]');
 
   begin
     perform public.consolidate_demo_orders(array[first_reference], 'Canada');

@@ -51,6 +51,13 @@ begin
   if has_table_privilege(current_user, 'public.catalog_products', 'INSERT, UPDATE, DELETE') then
     raise exception 'Guests can write to the catalog';
   end if;
+  -- A null filter means no filter, like an empty one, rather than matching nothing.
+  result := public.search_shopcompass_catalog(p_query => null, p_product_id => null, p_exact => null, p_source => null,
+    p_category => null, p_sort => null, p_in_stock => null, p_marketplace => null, p_max => null, p_page => null);
+  if (result->>'total')::integer <> (public.search_shopcompass_catalog(p_max => 1000000)->>'total')::integer
+      or jsonb_array_length(result->'items') <> 15 then
+    raise exception 'Null filters hid listings';
+  end if;
 end;
 $$;
 
