@@ -34,12 +34,9 @@ def test_favorite_write_requires_customer_intent_and_customer_token():
             tools = favorite_tools(FavoritesService(FavoritesRepository(store), CatalogService(CatalogRepository(store))))
             registry = {tool.name: tool for tool in tools}
 
-            async def reserve(_):
-                return None
-
             call = {"name": "save_favorite", "args": {"product_id": "moss-68", "customer_token": "forged"}}
-            guest = TurnContext(reserve, 0)
-            blocked = TurnContext(reserve, 0, "customer-session")
+            guest = TurnContext(deadline=0)
+            blocked = TurnContext(deadline=0, token="customer-session")
             assert "clear request" in json.loads(await run_tool(call, registry, blocked, "Compare keyboards"))["error"]
             assert "Sign in" in json.loads(await run_tool(call, registry, guest, "Save it to favorites"))["error"]
             assert calls == []

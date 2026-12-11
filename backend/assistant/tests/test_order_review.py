@@ -104,7 +104,7 @@ def test_order_quantity_edit_requires_a_new_confirmation():
         catalog, conversations, proposals, orders = Catalog(), Conversations(), Proposals(), Orders()
         fulfillment = FulfillmentService(orders, catalog, None)
         graph = register_graph(Model(), fulfillment_tools(fulfillment), InMemorySaver())
-        chat = ChatService(graph, conversations, proposals, deadline=10, daily_tokens=100000,
+        chat = ChatService(graph, conversations, proposals, deadline=10,
                            order_review=OrderReview(CartService(catalog), fulfillment))
         confirmation = ConfirmationService(graph, conversations, proposals, fulfillment)
         identity = Identity("customer", uuid4(), "customer-token")
@@ -170,7 +170,7 @@ def test_cart_checkout_resolves_the_customer_cart_without_a_model_call(prior_mes
         fulfillment = FulfillmentService(orders, catalog, None)
         cart_service = CartService(catalog)
         graph = register_graph(CartModel(), cart_tools(cart_service) + fulfillment_tools(fulfillment), InMemorySaver())
-        chat = ChatService(graph, conversations, proposals, deadline=10, daily_tokens=100000,
+        chat = ChatService(graph, conversations, proposals, deadline=10,
                            order_review=OrderReview(cart_service, fulfillment))
         identity = Identity("customer", uuid4(), "customer-token")
         line = CartLine(id=SUNSET_COUPE["id"], quantity=1, option="Cream · One size")
@@ -215,7 +215,7 @@ def test_named_order_uses_one_catalog_item_and_leaves_the_cart_alone(message):
         catalog, conversations, proposals, orders = Catalog(), Conversations(), Proposals(), Orders()
         fulfillment = FulfillmentService(orders, catalog, None)
         graph = register_graph(ShoppingModel(), catalog_tools(catalog) + fulfillment_tools(fulfillment), InMemorySaver())
-        chat = ChatService(graph, conversations, proposals, deadline=10, daily_tokens=100000,
+        chat = ChatService(graph, conversations, proposals, deadline=10,
                            order_review=OrderReview(CartService(catalog), fulfillment))
         confirmation = ConfirmationService(graph, conversations, proposals, fulfillment)
         identity = Identity("customer", uuid4(), "customer-token")
@@ -255,7 +255,7 @@ def test_unconfirmed_order_can_be_dismissed_and_chat_can_continue(action):
         catalog, conversations, proposals, orders = Catalog(), Conversations(), Proposals(), Orders()
         fulfillment = FulfillmentService(orders, catalog, None)
         graph = register_graph(Model(), fulfillment_tools(fulfillment), InMemorySaver())
-        chat = ChatService(graph, conversations, proposals, deadline=10, daily_tokens=100000,
+        chat = ChatService(graph, conversations, proposals, deadline=10,
                            order_review=OrderReview(CartService(catalog), fulfillment))
         confirmation = ConfirmationService(graph, conversations, proposals, fulfillment)
         identity = Identity("customer", uuid4(), "customer-token")

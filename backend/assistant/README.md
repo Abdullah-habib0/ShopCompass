@@ -25,7 +25,10 @@ Set these environment variables for the Python process.
 - `SUPABASE_PUBLISHABLE_KEY`
 - `GROQ_API_KEY`
 - `SHOPCOMPASS_ASSISTANT_BRIDGE_KEY` with a random value of at least 32 characters
-- Optional `ASSISTANT_GROQ_MODEL` and `ASSISTANT_DAILY_TOKENS`
+- Optional `ASSISTANT_GROQ_MODEL`
+
+Groq enforces provider quotas. ShopCompass applies per-minute chat limits to
+signed-in accounts, guest sessions, and guest networks.
 
 For local Swagger UI, add `ASSISTANT_ENABLE_DOCS=1` to `.env.local`, restart
 FastAPI, and open [localhost:8001/docs](http://localhost:8001/docs).

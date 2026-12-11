@@ -29,8 +29,9 @@ class StreamingModel(FakeListChatModel):
 
 
 class LocalConversations:
-    async def consume(self, *_args):
-        return None
+    async def consume(self, scope, seconds, amount, _limit):
+        assert scope.startswith(("customer:", "guest:", "guest-network:"))
+        assert (seconds, amount) == (60, 1)
 
     @asynccontextmanager
     async def claim(self, *_args, **_kwargs):
@@ -42,7 +43,7 @@ def test_chat_stream_sends_model_chunks_then_the_completed_reply():
     graph = register_graph(StreamingModel(responses=[reply]), [], InMemorySaver())
     app = create_app()
     app.state.bridge_key = "local-stream-test"
-    app.state.chat = ChatService(graph, LocalConversations(), None, deadline=10, daily_tokens=10000)
+    app.state.chat = ChatService(graph, LocalConversations(), None, deadline=10)
     response = TestClient(app).post("/api/v1/chat", json={"message": "Show my orders"}, headers={
         "Accept": STREAM_MEDIA_TYPE,
         "X-ShopCompass-Bridge": app.state.bridge_key,
@@ -165,7 +166,7 @@ def test_streamed_purchase_request_applies_the_selected_catalog_product(query, m
     graph = register_graph(ShoppingModel(), tools, InMemorySaver())
     app = create_app()
     app.state.bridge_key = "cart-stream-test"
-    app.state.chat = ChatService(graph, LocalConversations(), None, deadline=10, daily_tokens=100000)
+    app.state.chat = ChatService(graph, LocalConversations(), None, deadline=10)
     client = TestClient(app, headers={
         "X-ShopCompass-Bridge": app.state.bridge_key,
         "X-ShopCompass-Guest": str(uuid4()),
@@ -214,7 +215,7 @@ def test_chat_logs_safe_groq_diagnostics(upstream_status, error_class, code, sta
     graph = register_graph(FailingModel(), [], InMemorySaver())
     app = create_app()
     app.state.bridge_key = "local-error-test"
-    app.state.chat = ChatService(graph, LocalConversations(), None, deadline=10, daily_tokens=10000)
+    app.state.chat = ChatService(graph, LocalConversations(), None, deadline=10)
     response = TestClient(app).post("/api/v1/chat", json={"message": "private customer message"}, headers={
         "Accept": accept,
         "X-ShopCompass-Bridge": app.state.bridge_key,
@@ -236,7 +237,6 @@ def test_chat_logs_safe_groq_diagnostics(upstream_status, error_class, code, sta
 
 
 @pytest.mark.parametrize(("scope_prefix", "detail"), [
-    ("groq:project", "ShopCompass reached its daily assistant budget. It resets at midnight UTC."),
     ("guest-network:", "Too many guest requests from this network. Try again in 42s."),
     ("guest:", "Too many chat requests. Try again in 42s."),
 ])
@@ -249,7 +249,7 @@ def test_shopcompass_usage_limits_explain_the_retry(scope_prefix, detail, accept
     graph = register_graph(StreamingModel(responses=["hello"]), [], InMemorySaver())
     app = create_app()
     app.state.bridge_key = "local-usage-test"
-    app.state.chat = ChatService(graph, LimitedConversations(), None, deadline=10, daily_tokens=10000)
+    app.state.chat = ChatService(graph, LimitedConversations(), None, deadline=10)
     response = TestClient(app).post("/api/v1/chat", json={"message": "Hello"}, headers={
         "Accept": accept,
         "X-ShopCompass-Bridge": app.state.bridge_key,
