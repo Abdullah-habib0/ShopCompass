@@ -1,4 +1,4 @@
-from re import fullmatch, search
+from re import IGNORECASE, fullmatch, search
 
 # An explicit request to order the whole cart. It never also counts as adding a product.
 ORDER = (
@@ -45,7 +45,27 @@ def is_review_cancellation(message: str) -> bool:
     ))
 
 
+def order_target(message: str) -> str | None:
+    """Distinguish an order for a named item from checkout of the whole cart."""
+    if search(NEGATED, message.lower()):
+        return None
+    match = search(
+        r"^(?:(?:yes|yeah|yep|ok(?:ay)?|sure)[,.!]?\s+)?"
+        r"(?:(?:please|can you|could you|i (?:want to|want you to)|i['’]d like to)\s+)?"
+        r"(?:place|submit)\s+(?:(?:an?|the)\s+)?order\s+for\s*:?\s*(.+)",
+        message.strip(), IGNORECASE,
+    )
+    target = match[1].strip(" .?!") if match else ""
+    if search(r"\b(?:my|the|this) cart\b|^everything\b", target.lower()):
+        return None
+    return target or None
+
+
 def allows_write(tool: str, latest_customer_message: str, previous_reply: str = "") -> bool:
+    if tool == "propose_catalog_order":
+        return bool(order_target(latest_customer_message))
+    if tool == "propose_order" and order_target(latest_customer_message):
+        return False
     pattern = WRITE_REQUESTS.get(tool)
     if pattern is None:
         return True

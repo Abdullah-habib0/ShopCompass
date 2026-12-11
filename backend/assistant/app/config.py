@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, Field, SecretStr
 
 DEFAULT_DAILY_TOKENS = 1_500_000
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"
 
 
 class Settings(BaseModel):
@@ -13,7 +14,7 @@ class Settings(BaseModel):
     groq_key: SecretStr
     supabase_url: str
     supabase_key: SecretStr
-    groq_model: str = "openai/gpt-oss-20b"
+    groq_model: str = DEFAULT_GROQ_MODEL
     turn_seconds: Annotated[int, Field(ge=5, le=60)] = 30
     daily_tokens: Annotated[int, Field(ge=8000)] = DEFAULT_DAILY_TOKENS
 
@@ -31,7 +32,7 @@ def load_settings() -> Settings:
             groq_key=environ["GROQ_API_KEY"],
             supabase_url=environ["SUPABASE_URL"].rstrip("/"),
             supabase_key=environ["SUPABASE_PUBLISHABLE_KEY"],
-            groq_model=environ.get("ASSISTANT_GROQ_MODEL") or "openai/gpt-oss-20b",
+            groq_model=environ.get("ASSISTANT_GROQ_MODEL") or DEFAULT_GROQ_MODEL,
             daily_tokens=int(environ.get("ASSISTANT_DAILY_TOKENS") or DEFAULT_DAILY_TOKENS),
         )
     except (KeyError, ValueError):

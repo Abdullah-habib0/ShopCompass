@@ -44,7 +44,8 @@ class ConfirmationService:
         if record["state"] == "pending":
             if proposal_expired(pending):
                 return REVIEW_AGAIN
-            if record["kind"] == "order" and record["payload"]["cart_revision"] != str(cart_revision):
+            reviewed_revision = record["payload"].get("cart_revision")
+            if reviewed_revision is not None and reviewed_revision != str(cart_revision):
                 return {"reply": "Your cart changed. Ask me to prepare the updated order."}
             if not await self.proposals.claim(thread, identity.identifier, proposal):
                 return REVIEW_AGAIN

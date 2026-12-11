@@ -18,12 +18,13 @@ class OrderReview:
         self.fulfillment = fulfillment
 
     async def quantity_change(self, proposal: dict, message: str, cart: CartSnapshot | None) -> dict | None:
-        """Prepare a cart command for an explicit quantity edit to a pending order."""
+        """Revise a single-item review or prepare a cart command for a quantity edit."""
         match = QUANTITY_CHANGE.fullmatch(message.strip())
         if proposal["kind"] != "order" or match is None:
             return None
         payload = proposal["payload"]
-        if not cart or str(cart.revision) != payload["cart_revision"]:
+        revision = payload["cart_revision"]
+        if revision is not None and (not cart or str(cart.revision) != revision):
             return {"error": "Your cart has changed. Ask me to prepare a new order."}
         if len(payload["items"]) != 1:
             return {"error": "This order has multiple products. Change the quantity in your cart, then ask me to check out again."}
@@ -34,6 +35,8 @@ class OrderReview:
             return {"error": "Choose a quantity between 1 and 10."}
         if line.quantity == item["quantity"]:
             return {"error": f"The review already shows a quantity of {line.quantity}."}
+        if revision is None:
+            return await self.fulfillment.revise_catalog_order(line.id, line.quantity, line.option)
         return await self.cart_service.prepare(cart, "set_quantity", line)
 
     async def refresh(self, cart: CartSnapshot) -> dict:

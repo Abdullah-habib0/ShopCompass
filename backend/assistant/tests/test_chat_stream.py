@@ -90,6 +90,8 @@ def test_stream_resets_previews_when_the_model_calls_a_tool():
     ("I don't want to buy the second one", False, False),
     ("Should I buy the second one?", False, False),
     ("Place my order", False, True),
+    ("Place an order for my cart", False, True),
+    ("Place an order for Porch Cat Vinyl Figure", False, False),
     ("Buy everything in my cart", False, True),
     ("ok I want to buy this", True, True),
     ("Field canvas... this one. I wanna buy this", True, True),
@@ -98,6 +100,17 @@ def test_stream_resets_previews_when_the_model_calls_a_tool():
 def test_product_purchase_and_checkout_are_separate_intents(message, add_allowed, checkout_allowed):
     assert allows_write("add_to_cart", message) is add_allowed
     assert allows_write("propose_order", message) is checkout_allowed
+
+
+@pytest.mark.parametrize(("message", "allowed"), [
+    ("Place an order for: Porch Cat Vinyl Figure", True),
+    ("Yep place the order for it", True),
+    ("Place an order for my cart", False),
+    ("How do I place an order for Porch Cat?", False),
+    ("Could you tell me how to place an order for Porch Cat?", False),
+])
+def test_only_explicit_order_requests_open_a_catalog_review(message, allowed):
+    assert allows_write("propose_catalog_order", message) is allowed
 
 
 @pytest.mark.parametrize(("tool", "message", "previous_reply", "allowed"), [
