@@ -65,12 +65,6 @@ Run `app.setup` once for a newly configured database to initialize LangGraph che
 
 Keep `.env.local` and credentials out of Git.
 
-## Deploy to Vercel
-
-Use the repository root as the Vercel project root. [`vercel.json`](vercel.json) defines the public `app` service and the internal `assistant` service, connected through a private service binding. Set environment variables in that Vercel project. The binding supplies the assistant URL automatically.
-
-See the [assistant deployment guide](backend/assistant/README.md#deploy-on-vercel) for PostgreSQL TLS and service configuration.
-
 ## Checks
 
 ```sh
