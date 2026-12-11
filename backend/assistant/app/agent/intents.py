@@ -7,14 +7,15 @@ ORDER = (
 )
 # "Buy this" can mean the cart just shown or the product just shown; the model picks the tool.
 BUY_THIS = r"\b(?:buy|purchase|order)\s+(?:it|this|that|these|those|them|all)\b"
+PURCHASE_CLAUSE = (
+    r"(?:^|[.!?]\s*)(?:(?:ok(?:ay)?|yes|so|great|cool)[,.!]?\s+)?"
+    r"(?:please\s+|i want to\s+|i wanna\s+|i would like to\s+|i['’]d like to\s+)?"
+    r"(?:buy|purchase)\s+"
+)
 WRITE_REQUESTS = {
     "propose_order": ORDER + "|" + BUY_THIS,
     "propose_parcel": r"\b(?:consolidate|pack)\b|\bcreate\b.*\bparcel\b",
-    "add_to_cart": (
-        r"\b(?:add|put)\b.*\bcart\b"
-        r"|^(?:(?:ok(?:ay)?|yes|so|great|cool)[,.!]?\s+)?"
-        r"(?:please\s+|i want to\s+|i would like to\s+|i['’]d like to\s+)?(?:buy|purchase)\s+\w"
-    ),
+    "add_to_cart": r"\b(?:add|put)\b.*\bcart\b|" + PURCHASE_CLAUSE + r"\w",
     "remove_from_cart": r"\b(?:remove|delete|take)\b.*\bcart\b",
     "set_cart_quantity": r"\b(?:change|set|update|increase|decrease)\b.*\b(?:cart|quantity)\b",
     "save_favorite": r"\b(?:save|favou?rite|wishlist)\b|\badd\b.*\b(?:favou?rites|wishlist)\b",

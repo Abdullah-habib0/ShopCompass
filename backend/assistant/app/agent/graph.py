@@ -4,6 +4,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from random import uniform
 from time import monotonic
+from uuid import uuid4
 
 from groq import RateLimitError
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
@@ -13,6 +14,7 @@ from pydantic import ValidationError
 
 from app.agent.approval import pause_proposal
 from app.agent.cart_pause import pause_cart
+from app.agent.catalog_selection import selected_cart_product
 from app.agent.intents import allows_write
 from app.clients.supabase import StoreUnavailable
 from app.diagnostics import error_cause, error_origin, logger
@@ -101,6 +103,10 @@ def register_graph(model, tools, checkpointer):
         recent = recent_messages(state["messages"])
         if not recent or context.tool_calls >= MAX_TOOL_CALLS:
             return {"messages": [AIMessage(content="Could you narrow your request so I can complete the lookup?")]}
+        if "add_to_cart" in tools_by_name and context.cart is not None and (product_id := selected_cart_product(recent)):
+            return {"messages": [AIMessage(content="", tool_calls=[{
+                "name": "add_to_cart", "args": {"product_id": product_id}, "id": uuid4().hex,
+            }])]}
         messages = [SystemMessage(content=PROMPT), *recent]
         answer = await invoke_model(bound, messages, context, schema_size)
         return {"messages": [answer]}
