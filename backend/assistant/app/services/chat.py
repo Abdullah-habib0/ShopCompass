@@ -31,10 +31,10 @@ class UsageLimitExceeded(Exception):
 class ChatService:
     def __init__(
         self, graph, conversations: Conversations, proposals: Proposals,
-        *, deadline: int, daily_tokens: int, order_review: OrderReview | None = None,
+        *, deadline: int, order_review: OrderReview | None = None,
     ):
         self.graph, self.conversations, self.proposals = graph, conversations, proposals
-        self.deadline, self.daily_tokens = deadline, daily_tokens
+        self.deadline = deadline
         self.order_review = order_review
 
     def config(self, thread: UUID) -> dict:
@@ -52,12 +52,6 @@ class ChatService:
         if retry_after is not None:
             raise UsageLimitExceeded(f"Too many chat requests. Try again in {retry_after}s.", retry_after)
 
-    async def reserve(self, amount: int) -> None:
-        retry_after = await self.conversations.consume("groq:project", 86400, amount, self.daily_tokens)
-        if retry_after is not None:
-            raise UsageLimitExceeded("ShopCompass reached its daily assistant budget. It resets at midnight UTC.",
-                                     retry_after)
-
     async def reply(self, identity: Identity, message: str, thread: UUID | None, cart: CartSnapshot | None) -> dict:
         async with aclosing(self.turn(identity, message, thread, cart)) as events:
             return (await anext(events))["data"]
@@ -71,7 +65,7 @@ class ChatService:
             thread_id = thread or uuid4()
             async with self.conversations.claim(thread_id, identity, create=thread is None):
                 config = self.config(thread_id)
-                context = TurnContext(self.reserve, monotonic() + self.deadline, identity.token, cart=cart)
+                context = TurnContext(monotonic() + self.deadline, identity.token, cart=cart)
                 if thread:
                     state = await self.graph.aget_state(config)
                     proposal = current_proposal(state.values)
@@ -218,7 +212,7 @@ class ChatService:
                     resume.update(proposal=proposal, reply="I updated the quantity. Review the new order below.")
                 else:
                     resume["reply"] = f"Your cart was updated. {review['error']}"
-            context = TurnContext(self.reserve, monotonic() + self.deadline, identity.token, cart=cart)
+            context = TurnContext(monotonic() + self.deadline, identity.token, cart=cart)
             result = await self.graph.ainvoke(Command(resume=resume), config, context=context)
             return await self.cart_ack_result(thread, identity, result)
 

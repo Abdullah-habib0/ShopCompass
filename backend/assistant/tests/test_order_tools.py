@@ -51,13 +51,10 @@ def test_private_calls_use_runtime_identity_and_storefront_quote():
             service = OrdersService(OrdersRepository(store), CatalogService(CatalogRepository(store)))
             graph = register_graph(QuoteModel(), order_tools(service), InMemorySaver())
 
-            async def reserve(_):
-                return None
-
             for token in (None, "valid-session"):
                 state = await graph.ainvoke(
                     {"messages": [HumanMessage(content="estimate shipping")]},
-                    {"configurable": {"thread_id": str(uuid4())}}, context=TurnContext(reserve, 0, token),
+                    {"configurable": {"thread_id": str(uuid4())}}, context=TurnContext(deadline=0, token=token),
                 )
                 result = json.loads(state["messages"][-1].content)
                 if token:

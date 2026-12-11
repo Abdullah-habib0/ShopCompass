@@ -59,10 +59,7 @@ def test_unexpected_tool_failure_is_logged_without_its_message(caplog):
         async def ainvoke(self, _args):
             raise RuntimeError(PRIVATE)
 
-    async def reserve(_tokens):
-        return None
-
-    context = TurnContext(reserve_tokens=reserve, deadline=monotonic() + 10)
+    context = TurnContext(deadline=monotonic() + 10)
     reply = asyncio.run(run_tool(
         {"name": "lookup", "args": {"query": "x"}}, {"lookup": BrokenTool()}, context, "find x",
     ))

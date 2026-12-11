@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from langchain_groq import ChatGroq
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
-from app.agent.graph import register_graph
+from app.agent.graph import MAX_OUTPUT_TOKENS, register_graph
 from app.api.v1.errors import ERRORS, safe_error
 from app.api.v1.routes import router
 from app.clients.supabase import Supabase
@@ -48,7 +48,8 @@ def create_app(settings: Settings | None = None, *, model=None, http_transport=N
             app.state.store = store
             app.state.bridge_key = config.bridge_key.get_secret_value()
             groq = model or ChatGroq(
-                model=config.groq_model, api_key=config.groq_key, timeout=12, max_retries=0, max_tokens=700,
+                model=config.groq_model, api_key=config.groq_key, timeout=12, max_retries=0,
+                max_tokens=MAX_OUTPUT_TOKENS,
             )
             catalog = CatalogService(CatalogRepository(store))
             orders = OrdersService(OrdersRepository(store), catalog)
@@ -62,7 +63,7 @@ def create_app(settings: Settings | None = None, *, model=None, http_transport=N
             graph = register_graph(groq, tools, AsyncPostgresSaver(pool))
             conversations, proposals = Conversations(locks, pool), Proposals(pool)
             app.state.chat = ChatService(
-                graph, conversations, proposals, deadline=config.turn_seconds, daily_tokens=config.daily_tokens,
+                graph, conversations, proposals, deadline=config.turn_seconds,
                 order_review=OrderReview(cart, fulfillment),
             )
             app.state.confirmations = ConfirmationService(graph, conversations, proposals, fulfillment)
