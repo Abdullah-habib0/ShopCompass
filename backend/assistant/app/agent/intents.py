@@ -1,10 +1,11 @@
 from re import IGNORECASE, fullmatch, search
 
 # An explicit request to order the whole cart. It never also counts as adding a product.
-ORDER = (
-    r"\b(?:place|submit|complete|finish|confirm)\b.*\border\b|\bcheck ?out\b"
-    r"|\b(?:buy|purchase|order)\b.*\b(?:cart|everything)\b"
-)
+CHECKOUT = r"\b(?:place|submit|complete|finish|confirm)\b.*\border\b|\bcheck ?out\b"
+BUY_CART = r"\b(?:buy|purchase|order)\b.*\b(?:cart|everything)\b"
+ORDER = CHECKOUT + "|" + BUY_CART
+# The cart named as where a product should go ("buy the speaker, add it to my cart") is an add.
+ADD_TO_CART = r"\b(?:add|put)\b.*\b(?:to|in|into)\s+(?:my|the|your)\s+cart\b"
 # "Buy this" can mean the cart just shown or the product just shown; the model picks the tool.
 BUY_THIS = r"\b(?:buy|purchase|order)\s+(?:it|this|that|these|those|them|all)\b"
 PURCHASE_CLAUSE = (
@@ -70,7 +71,10 @@ def allows_write(tool: str, latest_customer_message: str, previous_reply: str = 
     if pattern is None:
         return True
     question = latest_customer_message.strip().lower()
-    if tool == "add_to_cart" and search(ORDER, question):
+    adds_to_cart = bool(search(ADD_TO_CART, question)) and not search(CHECKOUT, question)
+    if tool == "add_to_cart" and search(ORDER, question) and not adds_to_cart:
+        return False
+    if tool == "propose_order" and adds_to_cart:
         return False
     if search(NEGATED, question):
         return False

@@ -41,7 +41,6 @@ def create_app(settings: Settings | None = None, *, model=None, http_transport=N
         database_url = config.database_url.get_secret_value()
         async with (
             make_pool(database_url) as pool,
-            make_pool(database_url, max_size=4) as locks,
             httpx.AsyncClient(timeout=5, transport=http_transport) as http,
         ):
             store = Supabase(http, config.supabase_url, config.supabase_key.get_secret_value())
@@ -61,7 +60,7 @@ def create_app(settings: Settings | None = None, *, model=None, http_transport=N
                 + cart_tools(cart) + fulfillment_tools(fulfillment)
             )
             graph = register_graph(groq, tools, AsyncPostgresSaver(pool))
-            conversations, proposals = Conversations(locks, pool), Proposals(pool)
+            conversations, proposals = Conversations(pool), Proposals(pool)
             app.state.chat = ChatService(
                 graph, conversations, proposals, deadline=config.turn_seconds,
                 order_review=OrderReview(cart, fulfillment),

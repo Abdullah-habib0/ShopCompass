@@ -188,7 +188,10 @@ class ChatService:
             proposal = current_proposal(state.values)
             if proposal:
                 await self.proposals.record(thread, identity.identifier, proposal)
-            return {"messages": history, "cart_command": current_cart(state.values),
+            # An expired change is not handed back for the browser to apply; the next turn closes it.
+            pending = current_cart(state.values)
+            command = pending if pending and not cart_expired(pending) else None
+            return {"messages": history, "cart_command": command,
                     "proposal": public_proposal(proposal) if proposal else None}
 
     async def cart_ack(self, identity: Identity, thread: UUID, command: UUID, status: str, cart: CartSnapshot) -> dict:
@@ -201,10 +204,12 @@ class ChatService:
             pending = current_cart(state.values)
             if not pending or pending["id"] != str(command):
                 raise ThreadUnavailable()
-            if cart_expired(pending):
-                status = "expired"
+            # Expiry is judged on this server's clock only, since browser clocks can be skewed. A late ack
+            # for a change the browser really applied still reports it, so the reply matches the cart.
             if status == "applied" and not matches_change(pending, cart):
                 status = "rejected"
+            elif status != "applied" and cart_expired(pending):
+                status = "expired"
             resume = {"status": status}
             if status == "applied" and state.values["pending_cart"].get("review_order") and self.order_review:
                 review = await self.order_review.refresh(cart)
@@ -226,9 +231,9 @@ class ChatService:
         return result
 
     async def delete(self, identity: Identity, thread: UUID) -> None:
-        async with self.conversations.claim(thread, identity) as connection:
+        async with self.conversations.claim(thread, identity):
             await self.graph.checkpointer.adelete_thread(str(thread))
-            await connection.execute("delete from conversations where id=%s", (thread,))
+            await self.conversations.delete(thread)
 
 
 def current_cart(state: dict) -> dict | None:

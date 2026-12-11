@@ -11,6 +11,8 @@ Apply these migrations in order before running checkpoint setup.
 1. `supabase/migrations/20261209000500_demo_order_fulfillment.sql` if it has not already been applied
 2. `supabase/migrations/20261209000600_assistant_conversations.sql`
 3. `supabase/migrations/20261209000700_assistant_proposals.sql`
+4. `supabase/migrations/20261211000100_assistant_conversation_leases.sql`
+5. `supabase/migrations/20261211000300_assistant_usage_window_index.sql`
 
 Provision a dedicated PostgreSQL login that inherits
 `shopcompass_assistant_runtime`. Use that login for checkpoint setup and service
@@ -46,6 +48,10 @@ Set `SHOPCOMPASS_ASSISTANT_URL=http://127.0.0.1:8001` and the matching
 running the two processes independently.
 In deployments where forwarding changes the request origin, set
 `SHOPCOMPASS_STOREFRONT_ORIGIN` to the exact browser-facing origin.
+Guests are also rate-limited per network. Outside Vercel, set
+`SHOPCOMPASS_CLIENT_IP_HEADER` to the client-IP header that your own proxy
+overwrites (for example `cf-connecting-ip`); without it, all guests share one
+network limit.
 
 ## Deploy on Vercel
 

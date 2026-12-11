@@ -97,6 +97,12 @@ def test_stream_resets_previews_when_the_model_calls_a_tool():
     ("ok I want to buy this", True, True),
     ("Field canvas... this one. I wanna buy this", True, True),
     ("Checkout please", False, True),
+    # Naming the cart as the destination of an add is an add, not a checkout of the whole cart.
+    ("I want to buy the speaker, add it to my cart", True, False),
+    ("Buy the speaker and put it in my cart", True, False),
+    ("I want to buy it, add it to my cart please", True, False),
+    ("Add the speaker to my cart and check out", False, True),
+    ("Order my cart", False, True),
 ])
 def test_product_purchase_and_checkout_are_separate_intents(message, add_allowed, checkout_allowed):
     assert allows_write("add_to_cart", message) is add_allowed

@@ -12,6 +12,21 @@ def log_store_failure(method: str, path: str, error: Exception) -> None:
                    method, path, type(error).__name__, status)
 
 
+# SQLSTATEs the ShopCompass RPCs raise to reject a transaction. PostgREST maps them to different HTTP
+# statuses (55000 and P0002 become 500, 22023 becomes 400), so they are recognised by code alone.
+REJECTION_CODES = {"55000", "P0002", "22023"}
+
+
+def is_rejection(response: httpx.Response) -> bool:
+    if not response.is_error:
+        return False
+    try:
+        body = response.json()
+    except ValueError:
+        return False
+    return isinstance(body, dict) and body.get("code") in REJECTION_CODES
+
+
 class StoreUnavailable(Exception):
     """The data requested from ShopCompass could not be loaded."""
 
@@ -65,7 +80,7 @@ class Supabase:
             response = await self.http.request(
                 method, f"{self.url}/rest/v1/{path}", headers=headers, **kwargs
             )
-            if response.status_code in (400, 404, 409) and response.json().get("code") in {"55000", "P0002", "22023"}:
+            if is_rejection(response):
                 raise StoreRejected()
             response.raise_for_status()
             return response.json() if response.content else None
