@@ -13,15 +13,25 @@ from app.services.chat import ChatService
 from app.services.confirmation import ConfirmationService
 from app.services.fulfillment import FulfillmentService
 from app.services.order_review import OrderReview
+from app.tools.catalog import catalog_tools
 from app.tools.fulfillment import fulfillment_tools
+
+PORCH_CAT = {
+    "id": "porch-cat", "name": "Porch Cat Vinyl Figure · Cream", "category": "Collectibles",
+    "option_label": None, "stock": "Low stock", "price": 22, "rating": 4.9, "sold": 648, "image": 5,
+}
 
 
 class Catalog:
-    async def details(self, _ids):
-        return {"products": [{
+    async def details(self, ids):
+        products = [PORCH_CAT, {
             "id": "pavement-skate-low", "name": "Pavement Skate Low · Black and White",
             "category": "Sneakers", "option_label": None, "stock": "In stock", "price": 49,
-        }]}
+        }]
+        return {"products": [product for product in products if product["id"] in ids]}
+
+    async def search(self, query, *_args):
+        return {"products": [PORCH_CAT] if query.lower() in PORCH_CAT["name"].lower() else []}
 
 
 class Model:
@@ -124,6 +134,60 @@ def test_order_quantity_edit_requires_a_new_confirmation():
         assert result["reference"] == "SC-261210-0123"
         assert len(orders.placed) == 1 and orders.placed[0][0]["quantity"] == 2
         assert "proposal" not in await chat.cart_ack(identity, thread, command_id, "applied", changed)
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("message", [
+    "place an order for: Porch Cat Vinyl Figure · Cream",
+    "place an order for: Porch Cat Vinyl Figure Cream",
+    "yep place the order for it",
+    "place order for this cat",
+])
+def test_named_order_uses_one_catalog_item_and_leaves_the_cart_alone(message):
+    class ShoppingModel(Model):
+        async def ainvoke(self, messages):
+            if messages[-1].type == "tool":
+                return AIMessage(content="Here is the figure.")
+            assert messages[-1].content == "Show me the cat figure"
+            return AIMessage(content="", tool_calls=[
+                {"name": "search_products", "args": {"query": "porch cat"}, "id": "search"},
+            ])
+
+    async def run():
+        catalog, conversations, proposals, orders = Catalog(), Conversations(), Proposals(), Orders()
+        fulfillment = FulfillmentService(orders, catalog, None)
+        graph = register_graph(ShoppingModel(), catalog_tools(catalog) + fulfillment_tools(fulfillment), InMemorySaver())
+        chat = ChatService(graph, conversations, proposals, deadline=10, daily_tokens=100000,
+                           order_review=OrderReview(CartService(catalog), fulfillment))
+        confirmation = ConfirmationService(graph, conversations, proposals, fulfillment)
+        identity = Identity("customer", uuid4(), "customer-token")
+        cart = CartSnapshot(revision=uuid4(), lines=[
+            CartLine(id="pavement-skate-low", quantity=1, option="Black and White · EU 38"),
+        ])
+        previous_thread = None
+        if "Porch Cat" not in message:
+            search = await chat.reply(identity, "Show me the cat figure", None, cart)
+            assert search["products"][0]["id"] == "porch-cat"
+            previous_thread = search["thread_id"]
+        result = await chat.reply(identity, message, previous_thread, cart)
+        thread = result["thread_id"]
+        review = result["proposal"]
+        assert review["payload"]["subtotal_usd"] == 22
+        assert [item["id"] for item in review["payload"]["items"]] == ["porch-cat"]
+        assert review["payload"]["items"][0]["option"] == "Cream · One size"
+        assert not result.get("cart_command") and orders.placed == []
+        invalid = await chat.reply(identity, "Make the quantity 3", thread, cart)
+        assert invalid["proposal"]["id"] == review["id"] and "unavailable" in invalid["reply"]
+        revised = await chat.reply(identity, "Make the quantity 2", thread, cart)
+        replacement = revised["proposal"]
+        assert replacement["payload"]["subtotal_usd"] == 44
+        assert not revised.get("cart_command") and orders.placed == []
+        with pytest.raises(ThreadUnavailable):
+            await confirmation.confirm(identity, thread, UUID(review["id"]), cart.revision)
+        completion = await confirmation.confirm(identity, thread, UUID(replacement["id"]), cart.revision)
+        assert completion["reference"] == "SC-261210-0123" and completion["cleared_cart_revision"] is None
+        assert len(orders.placed) == 1 and orders.placed[0][0]["quantity"] == 2
 
     asyncio.run(run())
 

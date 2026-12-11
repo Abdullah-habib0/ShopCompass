@@ -1,3 +1,4 @@
+from re import findall
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
@@ -8,6 +9,19 @@ from app.repositories.catalog import CatalogRepository
 ProductId = Annotated[str, Field(max_length=128, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")]
 Category = Literal["Fashion", "Sneakers", "Electronics", "Home", "Beauty", "Collectibles"]
 SEARCH_PRODUCT_LIMIT = 3
+
+
+def product_words(value: str) -> str:
+    return " ".join(findall(r"\w+", value.casefold()))
+
+
+def matching_product(query: str, products: list[dict]) -> dict | None:
+    """Match a catalog ID, full name, or unique multi-word name prefix."""
+    query = product_words(query)
+    matches = [p for p in products if query in (product_words(p["name"]), product_words(p["id"]))]
+    if not matches and " " in query:
+        matches = [p for p in products if product_words(p["name"]).startswith(query + " ")]
+    return matches[0] if len(matches) == 1 else None
 
 
 class CatalogProduct(BaseModel):

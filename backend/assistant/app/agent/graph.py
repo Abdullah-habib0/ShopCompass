@@ -14,7 +14,7 @@ from pydantic import ValidationError
 
 from app.agent.approval import pause_proposal
 from app.agent.cart_pause import pause_cart
-from app.agent.catalog_selection import selected_cart_product
+from app.agent.catalog_selection import catalog_order_query, selected_cart_product
 from app.agent.intents import allows_write
 from app.clients.supabase import StoreUnavailable
 from app.diagnostics import error_cause, error_origin, logger
@@ -104,10 +104,13 @@ def register_graph(model, tools, checkpointer):
         recent = recent_messages(state["messages"])
         if not recent or context.tool_calls >= MAX_TOOL_CALLS:
             return {"messages": [AIMessage(content="Could you narrow your request so I can complete the lookup?")]}
+        last = recent[-1]
+        if isinstance(last, ToolMessage) and last.name == "propose_catalog_order":
+            return {"messages": [AIMessage(content=json.loads(last.content)["error"])]}
+        if "propose_catalog_order" in tools_by_name and (query := catalog_order_query(recent)) is not None:
+            return {"messages": [tool_message("propose_catalog_order", {"query": query})]}
         if "add_to_cart" in tools_by_name and context.cart is not None and (product_id := selected_cart_product(recent)):
-            return {"messages": [AIMessage(content="", tool_calls=[{
-                "name": "add_to_cart", "args": {"product_id": product_id}, "id": uuid4().hex,
-            }])]}
+            return {"messages": [tool_message("add_to_cart", {"product_id": product_id})]}
         messages = [SystemMessage(content=PROMPT), *recent]
         answer = await invoke_model(bound, messages, context, schema_size)
         return {"messages": [answer]}
@@ -129,7 +132,7 @@ def register_graph(model, tools, checkpointer):
                 pending = {"directive": context.cart_directive, "message_id": message_id, "tool_call_id": call["id"]}
             if context.proposal and approval is None:
                 approval = {"proposal": context.proposal, "message_id": message_id, "tool_call_id": call["id"]}
-            replies.append(ToolMessage(id=message_id, content=content, tool_call_id=call["id"]))
+            replies.append(ToolMessage(id=message_id, content=content, tool_call_id=call["id"], name=call["name"]))
         return {"messages": replies, "pending_cart": pending, "pending_proposal": approval}
 
     builder = StateGraph(AssistantState, context_schema=TurnContext)
@@ -137,10 +140,7 @@ def register_graph(model, tools, checkpointer):
     builder.add_node("tools", tools_node)
     builder.add_node("cart", pause_cart)
     builder.add_node("approval", pause_proposal)
-    builder.add_conditional_edges(
-        START, lambda state: "cart" if state.get("pending_cart") else "model",
-        {"cart": "cart", "model": "model"},
-    )
+    builder.add_conditional_edges(START, next_tool_step)
     builder.add_conditional_edges(
         "model", lambda state: "tools" if state["messages"][-1].tool_calls else END,
         {"tools": "tools", END: END},
@@ -152,6 +152,10 @@ def register_graph(model, tools, checkpointer):
     )
     builder.add_edge("approval", END)
     return builder.compile(checkpointer=checkpointer)
+
+
+def tool_message(name: str, args: dict) -> AIMessage:
+    return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": uuid4().hex}])
 
 
 def next_tool_step(state: AssistantState) -> str:

@@ -18,6 +18,15 @@ def fulfillment_tools(service: FulfillmentService) -> list:
         return await service.prepare_order(cart_snapshot) if cart_snapshot else CART_UNAVAILABLE
 
     @tool
+    async def propose_catalog_order(
+        query: Annotated[str, Field(max_length=200)], customer_token: CustomerToken = None,
+    ) -> dict:
+        """Prepare a review for one named catalog product after an explicit order request."""
+        if not customer_token:
+            return SIGN_IN
+        return await service.prepare_catalog_order(query)
+
+    @tool
     async def propose_parcel(
         order_references: Annotated[list[OrderReference], Field(min_length=1, max_length=20)],
         destination: Destination,
@@ -28,4 +37,4 @@ def fulfillment_tools(service: FulfillmentService) -> list:
             return SIGN_IN
         return await service.prepare_parcel(customer_token, order_references, destination)
 
-    return [propose_order, propose_parcel]
+    return [propose_order, propose_catalog_order, propose_parcel]

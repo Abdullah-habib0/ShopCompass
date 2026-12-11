@@ -127,7 +127,8 @@ class ChatService:
         public = public_proposal(proposal)
         cart = context.cart
         is_order = label == "order"
-        changed = is_order and cart is not None and str(cart.revision) != proposal["payload"]["cart_revision"]
+        revision = proposal["payload"].get("cart_revision")
+        changed = is_order and revision is not None and cart is not None and str(cart.revision) != revision
         if not changed and is_approval_reply(message):
             return finished(thread, f"Select **Confirm {label}** when you’re ready.", proposal=public)
         record = await self.proposals.get(thread, identity.identifier, UUID(proposal["id"]))
@@ -144,12 +145,23 @@ class ChatService:
         await self.dismiss_review(config, f"I closed the previous {label} review.")
         if edit is None:
             return None
+        if updated := edit.get("proposal"):
+            return await self.refresh_catalog_review(thread, config, identity, message, updated)
         directive = edit["cart_directive"]
         await self.graph.ainvoke({
             "messages": [HumanMessage(content=message)],
             "pending_cart": {"directive": directive, "review_order": True},
         }, config, context=context)
         return finished(thread, "", cart_command=directive)
+
+    async def refresh_catalog_review(
+        self, thread: UUID, config: dict, identity: Identity, message: str, proposal: dict,
+    ) -> dict:
+        await self.graph.ainvoke({
+            "messages": [HumanMessage(content=message)], "pending_proposal": {"proposal": proposal},
+        }, config)
+        await self.proposals.record(thread, identity.identifier, proposal)
+        return finished(thread, "I updated the quantity. Review the new order below.", proposal=public_proposal(proposal))
 
     async def dismiss_review(self, config: dict, reply: str) -> None:
         await self.graph.ainvoke(Command(resume={"reply": reply, "dismissed": True}), config)

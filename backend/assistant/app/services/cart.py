@@ -74,6 +74,10 @@ def color_options(product: dict, colors: tuple[str, ...]) -> list[str]:
     return [f"{color} · {size}" for color in colors for size in sizes]
 
 
+def default_option(options: list[str]) -> str | None:
+    return options[0] if len({value.split(" · ")[-1] for value in options}) == 1 else None
+
+
 class CartService:
     def __init__(self, catalog: CatalogService):
         self.catalog = catalog
@@ -97,8 +101,8 @@ class CartService:
         product = result["products"][0]
         option = existing.option if existing else requested.option
         options = product_options(product)
-        if option == "default" and len({value.split(" · ")[-1] for value in options}) == 1:
-            option = options[0]
+        if option == "default":
+            option = default_option(options) or option
         allowed = accepted_options(product) if existing else options
         if option not in allowed or (existing and requested.option not in ("default", existing.option)):
             return {"error": "Choose an available option before updating the cart.", "available_options": options}

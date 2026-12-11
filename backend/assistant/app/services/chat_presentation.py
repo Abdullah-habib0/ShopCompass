@@ -8,7 +8,10 @@ from pydantic import BaseModel, Field, ValidationError
 from app.services.catalog import SEARCH_PRODUCT_LIMIT, CatalogProduct, CatalogService
 from app.services.orders import OrderReference, OrderStatus
 
-PRODUCT_LIMITS = {"search_products": SEARCH_PRODUCT_LIMIT, "get_product": 1, "compare_products": 4, "list_favorites": 8}
+PRODUCT_LIMITS = {
+    "search_products": SEARCH_PRODUCT_LIMIT, "propose_catalog_order": SEARCH_PRODUCT_LIMIT,
+    "get_product": 1, "compare_products": 4, "list_favorites": 8,
+}
 ORDER_LIMITS = {"list_orders": 8, "list_warehouse_orders": 8, "get_order": 1}
 TABLE_SEPARATOR = re.compile(r"\|[ \t]*:?-{3,}")
 
