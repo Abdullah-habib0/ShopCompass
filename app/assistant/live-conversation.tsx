@@ -205,6 +205,28 @@ export function LiveConversation({ isOpen, onClose }: { isOpen: boolean; onClose
     }
   }
 
+  async function cancelReview() {
+    if (!proposal || !thread || busy) return;
+    setPending(true);
+    setError('');
+    try {
+      const response = await requestAssistant('/cancel-review', 'POST', {
+        thread_id: thread, proposal_id: proposal.id,
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setError(result.detail || 'The review could not be cancelled. Try again.');
+        return;
+      }
+      setProposal(undefined);
+      setMessages((current) => [...current, { role: 'assistant', text: result.reply }]);
+    } catch {
+      setError('The review could not be cancelled. Try again.');
+    } finally {
+      setPending(false);
+    }
+  }
+
   function clear() {
     sessionStorage.removeItem(threadKey);
     setThread(undefined);
@@ -255,9 +277,12 @@ export function LiveConversation({ isOpen, onClose }: { isOpen: boolean; onClose
           <ul>{proposal.payload.references.map((reference) => <li key={reference}>{reference}</li>)}</ul>
           <p>Destination {proposal.payload.destination}</p>
         </>}
-        <button className="button primary" type="button" onClick={confirmProposal} disabled={busy}>
-          {proposal.kind === 'order' ? 'Confirm order' : 'Confirm parcel'}
-        </button>
+        <div className="assistant-review-actions">
+          <button className="button secondary" type="button" onClick={cancelReview} disabled={busy}>Cancel</button>
+          <button className="button primary" type="button" onClick={confirmProposal} disabled={busy}>
+            {proposal.kind === 'order' ? 'Confirm order' : 'Confirm parcel'}
+          </button>
+        </div>
       </section>}
       {draftReply ? <div aria-live="off"><LiveAnswer message={{ role: 'assistant', text: draftReply }} /></div>
         : pending && <TypingDots />}

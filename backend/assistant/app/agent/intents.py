@@ -1,4 +1,4 @@
-from re import search
+from re import fullmatch, search
 
 # An explicit request to order the whole cart. It never also counts as adding a product.
 ORDER = (
@@ -34,6 +34,17 @@ AFFIRMATION = (
 OFFERS = {"propose_order": r"\b(?:order|check ?out|purchase)\b", "propose_parcel": r"\bparcel\b"}
 
 
+def is_approval_reply(message: str) -> bool:
+    return bool(fullmatch(AFFIRMATION, message.strip().lower()))
+
+
+def is_review_cancellation(message: str) -> bool:
+    return bool(fullmatch(
+        r"(?:please\s+)?(?:cancel(?: (?:it|this|the review|this review))?|never mind|nevermind)[.!]*",
+        message.strip().lower(),
+    ))
+
+
 def allows_write(tool: str, latest_customer_message: str, previous_reply: str = "") -> bool:
     pattern = WRITE_REQUESTS.get(tool)
     if pattern is None:
@@ -46,4 +57,4 @@ def allows_write(tool: str, latest_customer_message: str, previous_reply: str = 
     if search(pattern, question):
         return True
     offer = OFFERS.get(tool)
-    return bool(offer and search(AFFIRMATION, question) and search(offer, previous_reply.lower()))
+    return bool(offer and is_approval_reply(question) and search(offer, previous_reply.lower()))

@@ -64,6 +64,7 @@ class AssistantState(MessagesState):
     pending_cart: dict | None
     cart_receipt: dict | None
     pending_proposal: dict | None
+    dismissed_proposal: str | None
 
 
 async def invoke_model(model, messages, context: TurnContext, schema_size: int):

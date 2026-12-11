@@ -29,16 +29,26 @@ class Model:
         return self
 
     async def ainvoke(self, messages):
+        if messages[-1].content == "Can I ship to Canada?":
+            return AIMessage(content="Yes, ShopCompass ships to Canada.")
         assert messages[-1].content == "Place my order"
         return AIMessage(content="", tool_calls=[{"name": "propose_order", "args": {}, "id": "checkout"}])
 
 
 class Conversations:
+    def __init__(self):
+        self.owners = {}
+
     async def consume(self, *_args):
         return None
 
     @asynccontextmanager
-    async def claim(self, *_args, **_kwargs):
+    async def claim(self, thread, identity, *, create=False):
+        owner = (identity.kind, identity.identifier)
+        if create:
+            self.owners[thread] = owner
+        if self.owners.get(thread) != owner:
+            raise ThreadUnavailable()
         yield
 
 
@@ -114,5 +124,47 @@ def test_order_quantity_edit_requires_a_new_confirmation():
         assert result["reference"] == "SC-261210-0123"
         assert len(orders.placed) == 1 and orders.placed[0][0]["quantity"] == 2
         assert "proposal" not in await chat.cart_ack(identity, thread, command_id, "applied", changed)
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("action", ["button", "chat cancellation", "new question"])
+def test_unconfirmed_order_can_be_dismissed_and_chat_can_continue(action):
+    async def run():
+        catalog, conversations, proposals, orders = Catalog(), Conversations(), Proposals(), Orders()
+        fulfillment = FulfillmentService(orders, catalog, None)
+        graph = register_graph(Model(), fulfillment_tools(fulfillment), InMemorySaver())
+        chat = ChatService(graph, conversations, proposals, deadline=10, daily_tokens=100000,
+                           order_review=OrderReview(CartService(catalog), fulfillment))
+        confirmation = ConfirmationService(graph, conversations, proposals, fulfillment)
+        identity = Identity("customer", uuid4(), "customer-token")
+        cart = CartSnapshot(revision=uuid4(), lines=[
+            CartLine(id="pavement-skate-low", quantity=1, option="Black and White · EU 38"),
+        ])
+        first = await chat.reply(identity, "Place my order", None, cart)
+        thread, previous = first["thread_id"], UUID(first["proposal"]["id"])
+        with pytest.raises(ThreadUnavailable):
+            await chat.cancel_review(Identity("customer", uuid4(), "other-token"), thread, previous)
+
+        if action == "button":
+            result = await chat.cancel_review(identity, thread, previous)
+            assert result == await chat.cancel_review(identity, thread, previous)
+            assert result["reply"] == "Review cancelled. Your cart is unchanged."
+        elif action == "chat cancellation":
+            result = await chat.reply(identity, "Never mind", thread, cart)
+            assert result["reply"] == "Review cancelled. Your cart is unchanged."
+        else:
+            result = await chat.reply(identity, "Can I ship to Canada?", thread, cart)
+            assert result["reply"] == "Yes, ShopCompass ships to Canada."
+        assert not result.get("proposal") and not result.get("cart_command")
+        assert (await chat.history(identity, thread))["proposal"] is None
+        with pytest.raises(ThreadUnavailable):
+            await confirmation.confirm(identity, thread, previous, cart.revision)
+
+        reply = await chat.reply(identity, "Can I ship to Canada?", thread, cart)
+        assert reply["reply"] == "Yes, ShopCompass ships to Canada."
+        retry = await chat.reply(identity, "Place my order", thread, cart)
+        assert retry["proposal"]["payload"]["subtotal_usd"] == 49
+        assert retry["proposal"]["id"] != str(previous) and orders.placed == []
 
     asyncio.run(run())
