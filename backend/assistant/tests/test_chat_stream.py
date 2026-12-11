@@ -92,6 +92,7 @@ def test_stream_resets_previews_when_the_model_calls_a_tool():
     ("Place my order", False, True),
     ("Buy everything in my cart", False, True),
     ("ok I want to buy this", True, True),
+    ("Field canvas... this one. I wanna buy this", True, True),
     ("Checkout please", False, True),
 ])
 def test_product_purchase_and_checkout_are_separate_intents(message, add_allowed, checkout_allowed):
@@ -112,13 +113,20 @@ def test_short_yes_only_answers_an_order_or_parcel_offer(tool, message, previous
     assert allows_write(tool, message, previous_reply) is allowed
 
 
-def test_streamed_purchase_request_applies_the_selected_catalog_product():
+@pytest.mark.parametrize(("query", "message", "selected", "option"), [
+    ("keyboard", "I want to buy the second one", "cinder-60-lite", "Onyx"),
+    ("bag", "Field canvas... this one. I wanna buy this", "field-canvas", "Sand · One size"),
+])
+def test_streamed_purchase_request_applies_the_selected_catalog_product(query, message, selected, option):
     products = [
         {"id": "moss-68", "name": "Moss 68 Keyboard", "category": "Electronics", "price": 64,
          "stock": "In stock", "rating": 4.9, "sold": 30, "image": 2},
         {"id": "cinder-60-lite", "name": "Cinder 60 Lite Mechanical Keyboard · Onyx", "category": "Electronics",
          "price": 39, "stock": "In stock", "rating": 4.8, "sold": 48, "image": 12, "option_label": "Onyx"},
+        {"id": "field-canvas", "name": "Field Canvas Crossbody Bag", "category": "Fashion",
+         "price": 24, "stock": "In stock", "rating": 4.8, "sold": 80, "image": 0},
     ]
+    selected_product = next(product for product in products if product["id"] == selected)
 
     class Catalog:
         async def search(self, _filters):
@@ -133,14 +141,11 @@ def test_streamed_purchase_request_applies_the_selected_catalog_product():
 
         async def ainvoke(self, messages):
             if isinstance(messages[-1], ToolMessage):
-                return AIMessage(content="Here are two keyboards.")
-            if messages[-1].content.startswith("I want to buy"):
-                selection = next(message for message in reversed(messages) if isinstance(message, ToolMessage))
-                product_id = json.loads(selection.content)["products"][1]["id"]
-                name, args = "add_to_cart", {"product_id": product_id}
-            else:
-                name, args = "search_products", {"query": "keyboard"}
-            return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": uuid4().hex}])
+                return AIMessage(content="Here are some options.")
+            assert messages[-1].content == f"Show me a decent {query}"
+            return AIMessage(content="", tool_calls=[
+                {"name": "search_products", "args": {"query": query}, "id": uuid4().hex},
+            ])
 
     catalog = CatalogService(Catalog())
     tools = catalog_tools(catalog) + cart_tools(CartService(catalog))
@@ -153,27 +158,27 @@ def test_streamed_purchase_request_applies_the_selected_catalog_product():
         "X-ShopCompass-Guest": str(uuid4()),
         "X-ShopCompass-Network": uuid4().hex * 2,
     })
-    first = client.post("/api/v1/chat", json={"message": "Show me a decent keyboard"}).json()
-    assert first["products"][1]["id"] == "cinder-60-lite"
+    first = client.post("/api/v1/chat", json={"message": f"Show me a decent {query}"}).json()
+    assert selected in {product["id"] for product in first["products"]}
     thread = {"thread_id": first["thread_id"]}
     response = client.post("/api/v1/chat", headers={"Accept": STREAM_MEDIA_TYPE}, json={
-        **thread, "message": "I want to buy the second one", "cart": {"revision": None, "lines": []},
+        **thread, "message": message, "cart": {"revision": None, "lines": []},
     })
     event = json.loads(response.text.splitlines()[-1])
     assert event["type"] == "result"
     result = event["data"]
     assert not result["reply"] and result["proposal"] is None
     command = result["cart_command"]
-    assert command["product_id"] == "cinder-60-lite" and command["operation"] == "add"
+    assert command["product_id"] == selected and command["operation"] == "add"
 
     receipt = {
         **thread, "command_id": command["id"], "status": "applied",
-        "cart": {"revision": str(uuid4()), "lines": [{"id": "cinder-60-lite", "option": "Onyx", "quantity": 1}]},
+        "cart": {"revision": str(uuid4()), "lines": [{"id": selected, "option": option, "quantity": 1}]},
     }
     for _ in range(2):
         acknowledgement = client.post("/api/v1/chat/cart-ack", json=receipt)
         assert acknowledgement.status_code == 200
-        assert acknowledgement.json()["reply"] == "Added Cinder 60 Lite Mechanical Keyboard · Onyx to your cart."
+        assert acknowledgement.json()["reply"] == f"Added {selected_product['name']} to your cart."
     history = client.post("/api/v1/chat/history", json=thread).json()
     assert history["cart_command"] is None
     assert history["messages"][-1]["text"] == acknowledgement.json()["reply"]
