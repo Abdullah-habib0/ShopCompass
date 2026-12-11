@@ -9,7 +9,7 @@ import { assistantStreamType } from '../lib/assistant-stream';
 const guestCookie = 'sc-assistant-guest';
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const maxBodyBytes = 12_000;
-type Operation = 'chat' | 'history' | 'delete' | 'cart-ack' | 'confirm';
+type Operation = 'chat' | 'history' | 'delete' | 'cart-ack' | 'confirm' | 'cancel-review';
 
 function error(status: number, detail: string) {
   return Response.json({ detail }, { status, headers: { 'Cache-Control': 'private, no-store' } });
@@ -122,7 +122,7 @@ export async function forwardAssistant(request: Request, operation: Operation) {
       log('warn', operation, 'signed-in customer has no usable Supabase session');
       return error(401, 'Sign in again to continue.');
     }
-    const suffix = operation === 'history' || operation === 'cart-ack' || operation === 'confirm' ? '/' + operation : '';
+    const suffix = operation === 'chat' || operation === 'delete' ? '' : '/' + operation;
     const path = 'api/v1/chat' + suffix;
     const target = internalUrl ? new URL(path, url.endsWith('/') ? url : url + '/') : new URL('/' + path, url);
     const allowsHttp = internalUrl || ['localhost', '127.0.0.1', '[::1]'].includes(target.hostname);

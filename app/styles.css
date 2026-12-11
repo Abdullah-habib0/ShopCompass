@@ -447,6 +447,8 @@ dialog::backdrop { background: #17212b65; }
 .user-message small { color: #d3dce1; font-size: .6875rem; }
 .assistant-bubble { justify-self: start; min-width: 0; max-width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 12px 12px 12px 2px; font-size: .875rem; display: grid; gap: 8px; padding: 9px; }
 .assistant-bubble > .assistant-source { width: max-content; max-width: 100%; }
+.assistant-review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.assistant-review-actions > .primary { flex: 1; }
 .assistant-answer-text { display: grid; gap: 8px; white-space: pre-line; overflow-wrap: anywhere; }
 .assistant-answer-text :is(h3, h4, h5) { margin: 0; font-size: .95rem; line-height: 1.35; }
 .assistant-answer-text :is(ul, ol) { margin: 0; padding-inline-start: 20px; }

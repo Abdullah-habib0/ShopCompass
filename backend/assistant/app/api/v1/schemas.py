@@ -20,8 +20,11 @@ class ThreadRequest(BaseModel):
     thread_id: UUID
 
 
-class ConfirmRequest(ThreadRequest):
+class ProposalRequest(ThreadRequest):
     proposal_id: UUID
+
+
+class ConfirmRequest(ProposalRequest):
     cart_revision: UUID | None = None
 
 

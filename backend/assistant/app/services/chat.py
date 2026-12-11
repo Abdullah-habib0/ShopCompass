@@ -10,13 +10,15 @@ from langgraph.types import Command
 from app.agent.approval import current_proposal, proposal_expired, public_proposal
 from app.agent.cart_pause import cart_expired, matches_change
 from app.agent.graph import TurnContext
-from app.repositories.conversations import Conversations, Identity, ThreadUnavailable
+from app.agent.intents import is_approval_reply, is_review_cancellation
+from app.repositories.conversations import Conversations, Identity, ThreadBusy, ThreadUnavailable
 from app.repositories.proposals import Proposals
 from app.services.cart import CartSnapshot
 from app.services.chat_presentation import chat_messages, latest_answer
 from app.services.chat_stream import graph_events
 from app.services.order_review import OrderReview
 
+REVIEW_CANCELLED = "Review cancelled. Your cart is unchanged."
 
 class UsageLimitExceeded(Exception):
     """A ShopCompass usage window cannot accept another request."""
@@ -121,21 +123,25 @@ class ChatService:
         self, proposal: dict, config: dict, context: TurnContext, identity: Identity, message: str,
     ) -> dict | None:
         thread = UUID(config["configurable"]["thread_id"])
-        label = "order" if proposal["kind"] == "order" else "parcel"
+        label = proposal["kind"]
         public = public_proposal(proposal)
-        if not self.order_review or label == "parcel":
-            return finished(thread, f"Select **Confirm {label}** when you’re ready.", proposal=public)
         cart = context.cart
-        changed = cart is not None and str(cart.revision) != proposal["payload"]["cart_revision"]
-        edit = None if changed else await self.order_review.quantity_change(proposal, message, cart)
-        if not changed and edit is None:
-            return finished(thread, "Select **Confirm order** when you’re ready, or tell me the new quantity.", proposal=public)
-        if edit and "error" in edit:
-            return finished(thread, edit["error"], proposal=public)
+        is_order = label == "order"
+        changed = is_order and cart is not None and str(cart.revision) != proposal["payload"]["cart_revision"]
+        if not changed and is_approval_reply(message):
+            return finished(thread, f"Select **Confirm {label}** when you’re ready.", proposal=public)
         record = await self.proposals.get(thread, identity.identifier, UUID(proposal["id"]))
         if not record or record["state"] != "pending":
-            return finished(thread, "Select **Confirm order** to check its result before making changes.", proposal=public)
-        await self.graph.ainvoke(Command(resume={"reply": "I closed the previous order review."}), config)
+            return finished(thread, f"Select **Confirm {label}** to check its result before making changes.", proposal=public)
+        if is_review_cancellation(message):
+            await self.dismiss_review(config, REVIEW_CANCELLED)
+            return finished(thread, REVIEW_CANCELLED)
+        edit = None
+        if is_order and not changed and self.order_review:
+            edit = await self.order_review.quantity_change(proposal, message, cart)
+        if edit and "error" in edit:
+            return finished(thread, edit["error"], proposal=public)
+        await self.dismiss_review(config, f"I closed the previous {label} review.")
         if edit is None:
             return None
         directive = edit["cart_directive"]
@@ -144,6 +150,29 @@ class ChatService:
             "pending_cart": {"directive": directive, "review_order": True},
         }, config, context=context)
         return finished(thread, "", cart_command=directive)
+
+    async def dismiss_review(self, config: dict, reply: str) -> None:
+        await self.graph.ainvoke(Command(resume={"reply": reply, "dismissed": True}), config)
+
+    async def cancel_review(self, identity: Identity, thread: UUID, proposal_id: UUID) -> dict:
+        """Dismiss an unconfirmed review while holding the same lock used for confirmation."""
+        if identity.kind != "customer" or not identity.token:
+            raise ThreadUnavailable()
+        async with self.conversations.claim(thread, identity):
+            config = self.config(thread)
+            state = (await self.graph.aget_state(config)).values
+            if state.get("dismissed_proposal") == str(proposal_id):
+                return {"thread_id": thread, "reply": REVIEW_CANCELLED}
+            proposal = current_proposal(state)
+            if not proposal or proposal["id"] != str(proposal_id):
+                raise ThreadUnavailable()
+            record = await self.proposals.get(thread, identity.identifier, proposal_id)
+            if not record:
+                raise ThreadUnavailable()
+            if record["state"] != "pending":
+                raise ThreadBusy()
+            await self.dismiss_review(config, REVIEW_CANCELLED)
+            return {"thread_id": thread, "reply": REVIEW_CANCELLED}
 
     async def history(self, identity: Identity, thread: UUID) -> dict:
         async with self.conversations.claim(thread, identity):

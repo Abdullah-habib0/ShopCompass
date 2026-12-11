@@ -14,6 +14,7 @@ from app.api.v1.schemas import (
     ChatResponse,
     ConfirmationResponse,
     ConfirmRequest,
+    ProposalRequest,
     ThreadRequest,
 )
 from app.repositories.conversations import Identity
@@ -74,6 +75,13 @@ async def confirm(
     body: ConfirmRequest, request: Request, identity: Annotated[Identity, Depends(resolve_identity)]
 ):
     return await request.app.state.confirmations.confirm(identity, body.thread_id, body.proposal_id, body.cart_revision)
+
+
+@router.post("/chat/cancel-review", response_model=ChatResponse)
+async def cancel_review(
+    body: ProposalRequest, request: Request, identity: Annotated[Identity, Depends(resolve_identity)],
+):
+    return await request.app.state.chat.cancel_review(identity, body.thread_id, body.proposal_id)
 
 
 @router.delete("/chat", status_code=204)
