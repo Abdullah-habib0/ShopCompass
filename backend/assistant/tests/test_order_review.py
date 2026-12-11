@@ -2,12 +2,15 @@ import asyncio
 from contextlib import asynccontextmanager
 from uuid import UUID, uuid4
 
+import httpx
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
 from app.agent.graph import register_graph
+from app.clients.supabase import Supabase
 from app.repositories.conversations import Identity, ThreadUnavailable
+from app.repositories.fulfillment import FulfillmentRepository
 from app.services.cart import CartLine, CartService, CartSnapshot
 from app.services.chat import ChatService
 from app.services.confirmation import ConfirmationService
@@ -245,6 +248,35 @@ def test_named_order_uses_one_catalog_item_and_leaves_the_cart_alone(message):
         completion = await confirmation.confirm(identity, thread, UUID(replacement["id"]), cart.revision)
         assert completion["reference"] == "SC-261210-0123" and completion["cleared_cart_revision"] is None
         assert len(orders.placed) == 1 and orders.placed[0][0]["quantity"] == 2
+
+    asyncio.run(run())
+
+
+def test_a_rejected_confirmation_closes_the_review_and_chat_continues():
+    async def run():
+        # PostgREST reports the RPC's sqlstate 55000 (price or stock changed) as HTTP 500.
+        rejected = httpx.MockTransport(lambda _request: httpx.Response(500, json={"code": "55000"}))
+        async with httpx.AsyncClient(transport=rejected) as http:
+            repository = FulfillmentRepository(Supabase(http, "https://store.example", "key"))
+            catalog, conversations, proposals = Catalog(), Conversations(), Proposals()
+            fulfillment = FulfillmentService(repository, catalog, None)
+            graph = register_graph(Model(), fulfillment_tools(fulfillment), InMemorySaver())
+            chat = ChatService(graph, conversations, proposals, deadline=10,
+                               order_review=OrderReview(CartService(catalog), fulfillment))
+            confirmation = ConfirmationService(graph, conversations, proposals, fulfillment)
+            identity = Identity("customer", uuid4(), "customer-token")
+            cart = CartSnapshot(revision=uuid4(), lines=[
+                CartLine(id="pavement-skate-low", quantity=1, option="Black and White · EU 38"),
+            ])
+            first = await chat.reply(identity, "Place my order", None, cart)
+            thread, proposal = first["thread_id"], UUID(first["proposal"]["id"])
+
+            result = await confirmation.confirm(identity, thread, proposal, cart.revision)
+            assert "no longer available" in result["reply"] and "reference" not in result
+            assert (await proposals.get(thread, identity.identifier, proposal))["state"] == "finished"
+            assert (await chat.history(identity, thread))["proposal"] is None
+            reply = await chat.reply(identity, "Can I ship to Canada?", thread, cart)
+            assert reply["reply"] == "Yes, ShopCompass ships to Canada."
 
     asyncio.run(run())
 

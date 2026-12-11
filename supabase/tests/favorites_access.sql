@@ -23,14 +23,31 @@ begin
   if (select array_agg(product_id) from public.customer_favorites) is distinct from array['field-canvas'] then
     raise exception 'Duplicate saves did not collapse into one row';
   end if;
+  -- Customers can insert only product_id, so the owner always comes from its default, auth.uid().
+  -- This column grant is what stops the write; the WITH CHECK policy is a second line, checked below.
   begin
     insert into public.customer_favorites (customer_id, product_id)
       values ('f0000000-0000-4000-8000-000000000002', 'arc-lamp');
-    raise exception 'Customer A wrote to customer B favorites';
+    raise exception 'Customer A chose another customer as the owner of a save';
   exception when insufficient_privilege then null;
   end;
 end;
 $$;
+
+reset role;
+do $$
+begin
+  if (select array_agg(customer_id) from public.customer_favorites)
+      is distinct from array['f0000000-0000-4000-8000-000000000001'::uuid] then
+    raise exception 'Customer A''s save was not recorded as theirs';
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'customer_favorites'
+      and cmd = 'INSERT' and with_check ~ 'customer_id = \( SELECT auth\.uid\(\)') then
+    raise exception 'Saves are no longer limited to the signed-in customer by policy';
+  end if;
+end;
+$$;
+set local role authenticated;
 
 select set_config('request.jwt.claim.sub', 'f0000000-0000-4000-8000-000000000002', true);
 do $$

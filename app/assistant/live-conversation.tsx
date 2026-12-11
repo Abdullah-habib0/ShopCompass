@@ -69,8 +69,14 @@ export function LiveConversation({ isOpen, onClose }: { isOpen: boolean; onClose
       try {
         const response = await requestAssistant('/history', 'POST', { thread_id: threadId }, controller.signal);
         if (controller.signal.aborted) return;
-        if (response.status === 404 || response.status === 401) {
+        if (response.status === 404) {
           sessionStorage.removeItem(threadKey);
+          return;
+        }
+        if (response.status === 401) {
+          // The session could not be verified, which may be temporary: keep the conversation.
+          setThread(threadId);
+          setError('Sign in again to continue.');
           return;
         }
         if (!response.ok) throw new AssistantRequestError(response.status, 'History request failed.');

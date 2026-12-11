@@ -13,6 +13,14 @@ insert into public.customer_order_items values
   ('SC-991231-9901', 'field-canvas', 1),
   ('SC-991231-9902', 'arc-lamp', 1);
 
+do $$
+begin
+  insert into public.customer_order_items values ('SC-991231-9901', 'no-such-product', 1);
+  raise exception 'An order line accepted a product that is not in the catalog';
+exception when foreign_key_violation then null;
+end;
+$$;
+
 set local role anon;
 do $$
 begin
