@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from uuid import UUID, uuid4
 
 import pytest
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
 from app.agent.graph import register_graph
@@ -13,6 +13,7 @@ from app.services.chat import ChatService
 from app.services.confirmation import ConfirmationService
 from app.services.fulfillment import FulfillmentService
 from app.services.order_review import OrderReview
+from app.tools.cart import cart_tools
 from app.tools.catalog import catalog_tools
 from app.tools.fulfillment import fulfillment_tools
 
@@ -20,11 +21,15 @@ PORCH_CAT = {
     "id": "porch-cat", "name": "Porch Cat Vinyl Figure · Cream", "category": "Collectibles",
     "option_label": None, "stock": "Low stock", "price": 22, "rating": 4.9, "sold": 648, "image": 5,
 }
+SUNSET_COUPE = {
+    "id": "sunset-coupe-diecast", "name": "Sunset Coupe Die-Cast Model · 1:64",
+    "category": "Collectibles", "option_label": None, "stock": "In stock", "price": 18,
+}
 
 
 class Catalog:
     async def details(self, ids):
-        products = [PORCH_CAT, {
+        products = [PORCH_CAT, SUNSET_COUPE, {
             "id": "pavement-skate-low", "name": "Pavement Skate Low · Black and White",
             "category": "Sneakers", "option_label": None, "stock": "In stock", "price": 49,
         }]
@@ -134,6 +139,58 @@ def test_order_quantity_edit_requires_a_new_confirmation():
         assert result["reference"] == "SC-261210-0123"
         assert len(orders.placed) == 1 and orders.placed[0][0]["quantity"] == 2
         assert "proposal" not in await chat.cart_ack(identity, thread, command_id, "applied", changed)
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize(("prior_messages", "message"), [
+    ([], "Place an order for this"),
+    ([
+        HumanMessage(content="Place an order for this"),
+        AIMessage(content="Which product would you like to order? You can tell me its name."),
+    ], "The one in my cart"),
+    ([
+        HumanMessage(content="Place an order for this"),
+        AIMessage(content="Which product would you like to order?"),
+        HumanMessage(content="The one in my cart"),
+        AIMessage(content="Do you want to place an order for the Sunset Coupe Die-Cast Model?"),
+    ], "Yes"),
+])
+def test_cart_checkout_resolves_the_customer_cart_without_a_model_call(prior_messages, message):
+    class CartModel(Model):
+        async def ainvoke(self, messages):
+            last = messages[-1]
+            if isinstance(last, ToolMessage) and last.name == "view_cart":
+                return AIMessage(content="Your cart contains one Sunset Coupe Die-Cast Model.")
+            assert last.content == "Is there any product in my cart?"
+            return AIMessage(content="", tool_calls=[{"name": "view_cart", "args": {}, "id": "cart"}])
+
+    async def run():
+        catalog, conversations, proposals, orders = Catalog(), Conversations(), Proposals(), Orders()
+        fulfillment = FulfillmentService(orders, catalog, None)
+        cart_service = CartService(catalog)
+        graph = register_graph(CartModel(), cart_tools(cart_service) + fulfillment_tools(fulfillment), InMemorySaver())
+        chat = ChatService(graph, conversations, proposals, deadline=10, daily_tokens=100000,
+                           order_review=OrderReview(cart_service, fulfillment))
+        identity = Identity("customer", uuid4(), "customer-token")
+        line = CartLine(id=SUNSET_COUPE["id"], quantity=1, option="Cream · One size")
+        cart = CartSnapshot(revision=uuid4(), lines=[line])
+        contents = await chat.reply(identity, "Is there any product in my cart?", None, cart)
+        assert "Sunset Coupe" in contents["reply"]
+        thread = contents["thread_id"]
+        if prior_messages:
+            await graph.aupdate_state(chat.config(thread), {"messages": prior_messages}, as_node="model")
+        result = await chat.reply(identity, message, thread, cart)
+        review = result["proposal"]
+        assert review["payload"]["items"][0]["id"] == SUNSET_COUPE["id"]
+        assert review["payload"]["cart_revision"] == str(cart.revision)
+        assert review["payload"]["subtotal_usd"] == 18 and orders.placed == []
+        reminder = await chat.reply(identity, "Yes", thread, cart)
+        assert "Confirm order" in reminder["reply"] and orders.placed == []
+        confirmation = ConfirmationService(graph, conversations, proposals, fulfillment)
+        completed = await confirmation.confirm(identity, thread, UUID(review["id"]), cart.revision)
+        assert completed["cleared_cart_revision"] == str(cart.revision)
+        assert len(orders.placed) == 1
 
     asyncio.run(run())
 

@@ -13,6 +13,7 @@ from langgraph.runtime import Runtime
 from pydantic import ValidationError
 
 from app.agent.approval import pause_proposal
+from app.agent.cart_checkout import cart_checkout
 from app.agent.cart_pause import pause_cart
 from app.agent.catalog_selection import catalog_order_query, selected_cart_product
 from app.agent.intents import allows_write
@@ -58,6 +59,7 @@ class TurnContext:
     cart: CartSnapshot | None = None
     cart_directive: dict | None = None
     proposal: dict | None = None
+    direct_checkout: bool = False
 
 
 class AssistantState(MessagesState):
@@ -105,8 +107,20 @@ def register_graph(model, tools, checkpointer):
         if not recent or context.tool_calls >= MAX_TOOL_CALLS:
             return {"messages": [AIMessage(content="Could you narrow your request so I can complete the lookup?")]}
         last = recent[-1]
-        if isinstance(last, ToolMessage) and last.name == "propose_catalog_order":
+        if isinstance(last, ToolMessage) and (
+            last.name == "propose_catalog_order" or (last.name == "propose_order" and context.direct_checkout)
+        ):
             return {"messages": [AIMessage(content=json.loads(last.content)["error"])]}
+        if "propose_order" in tools_by_name:
+            checkout = cart_checkout(state["messages"], context.cart)
+            if checkout == "choose-item":
+                return {"messages": [AIMessage(content=(
+                    "Your cart has more than one product. Tell me which product you want, "
+                    "or say **check out my cart** to review everything."
+                ))]}
+            if checkout == "review":
+                context.direct_checkout = True
+                return {"messages": [tool_message("propose_order", {})]}
         if "propose_catalog_order" in tools_by_name and (query := catalog_order_query(recent)) is not None:
             return {"messages": [tool_message("propose_catalog_order", {"query": query})]}
         if "add_to_cart" in tools_by_name and context.cart is not None and (product_id := selected_cart_product(recent)):
@@ -182,7 +196,9 @@ async def run_tool(
     try:
         if name not in tools:
             return '{"error":"Tool unavailable."}'
-        if not allows_write(name, latest_user, previous_reply):
+        if not (name == "propose_order" and context.direct_checkout) and not allows_write(
+            name, latest_user, previous_reply,
+        ):
             return '{"error":"This change needs a clear request from you."}'
         if context.cart_directive or context.proposal:
             return '{"error":"Wait for the current action before requesting another tool."}'
