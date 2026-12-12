@@ -23,7 +23,16 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         </section> : <CustomerSignIn destination={customerDestination} expired={expired === '1'} />}
       <aside className="sign-in-aside"><span className="step-icon"><ShieldCheck size={23} /></span><h2>See your shopping in one place</h2><ul>
         <li><Heart size={19} /> Revisit your saved products.</li><li><Package size={19} /> Check orders and items waiting at the warehouse.</li><li><Truck size={19} /> Track parcels and estimate international shipping.</li>
-      </ul></aside>
+      </ul>
+      {session.mode !== 'signed-in' && <section>
+        <h2>Test accounts</h2>
+        <ul>
+          <li><code>customer-a@shopcompass.example</code></li>
+          <li><code>customer-b@shopcompass.example</code></li>
+        </ul>
+        <p>Password for both accounts: <code>test123</code></p>
+      </section>}
+      </aside>
     </div>
   </div>;
 }
